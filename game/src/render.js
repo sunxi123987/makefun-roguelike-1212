@@ -1,48 +1,34 @@
 // Paper Crane Post — rendering. Pure functions from state to HTML; main.js
 // owns the single delegated click/keyboard handler and re-renders after
-// every engine call. Cards, enemies and map nodes are real DOM elements
-// with data-action hooks, so the game is playable by mouse, keyboard and
-// assistive tech alike.
+// every engine call. All art is original inline SVG from art.js — enemies
+// stand on the stage as origami portraits, cards carry ink illustrations,
+// and the combat screen keeps hand, energy, piles, intents and the route
+// map in one frame so the whole roguelike reads at a glance.
 
 import { cardDef, CARD_BY_ID, RELIC_BY_ID, POTION_BY_ID, ROOM_TYPES } from './data.js';
 import { intentText, reachableNodes, nodeById, score, FLOORS } from './engine.js';
+import { craneSvg, enemyArt, cardArt, icon } from './art.js';
 
-// A folded-paper crane, drawn as flat origami facets.
-export function craneSvg(cls = '') {
-  return `<svg class="${cls}" viewBox="0 0 320 220" role="img" aria-label="A paper crane carrying a sealed letter">
-    <polygon points="160,118 40,58 118,132" fill="#f6ecd7"/>
-    <polygon points="160,118 118,132 150,178" fill="#e3d0a8"/>
-    <polygon points="160,118 286,34 196,128" fill="#fffaf0"/>
-    <polygon points="160,118 196,128 178,182" fill="#d9c08d"/>
-    <polygon points="150,178 178,182 164,206" fill="#c9ab72"/>
-    <polygon points="196,128 252,86 286,34 232,118" fill="#efe0c2"/>
-    <polygon points="232,118 286,34 262,128" fill="#e8d5ae"/>
-    <circle cx="272" cy="52" r="5" fill="#1d2440"/>
-    <polygon points="286,34 312,44 284,54" fill="#d64533"/>
-    <g transform="rotate(-8 150 150)">
-      <rect x="118" y="132" width="66" height="42" rx="4" fill="#fffdf4" stroke="#b98d4f" stroke-width="2"/>
-      <polyline points="118,134 151,158 184,134" fill="none" stroke="#b98d4f" stroke-width="2"/>
-      <circle cx="151" cy="160" r="9" fill="#d64533"/>
-      <text x="151" y="165" text-anchor="middle" font-size="11" fill="#fff" font-family="Georgia">封</text>
-    </g>
-  </svg>`;
-}
+export { craneSvg };
 
-// Painted backdrop: ink ridges, a low sun, drifting cloud bands.
+// Painted backdrop: ink ridges, a low sun, a vermillion route of dots
+// climbing to a torii-like Dawn Roost gate on the ridge.
 function sceneSvg() {
   return `<div class="scene" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-    <circle cx="1290" cy="128" r="86" fill="#e9b44c" opacity="0.85"/>
-    <circle cx="1290" cy="128" r="128" fill="#e9b44c" opacity="0.18"/>
-    ${[90, 210, 340, 520, 700].map((y, i) => `
-      <g fill="#f6ecd7" opacity="${0.1 + i * 0.02}">
-        <ellipse cx="${180 + i * 290}" cy="${y}" rx="${190 + i * 26}" ry="17"/>
-        <ellipse cx="${320 + i * 290}" cy="${y + 14}" rx="${130 + i * 18}" ry="12"/>
+    <circle cx="1330" cy="120" r="78" fill="#e9b44c" opacity="0.9"/>
+    <circle cx="1330" cy="120" r="122" fill="#e9b44c" opacity="0.16"/>
+    ${[80, 190, 310].map((y, i) => `
+      <g fill="#f6ecd7" opacity="${0.09 + i * 0.02}">
+        <ellipse cx="${220 + i * 420}" cy="${y}" rx="${210 + i * 30}" ry="16"/>
+        <ellipse cx="${380 + i * 420}" cy="${y + 15}" rx="${140 + i * 20}" ry="11"/>
       </g>`).join('')}
-    <path d="M0,640 L220,470 L420,590 L640,430 L880,600 L1100,460 L1330,590 L1600,450 L1600,900 L0,900 Z" fill="#1b2148" opacity="0.82"/>
-    <path d="M0,760 L260,600 L520,720 L800,570 L1080,730 L1340,600 L1600,720 L1600,900 L0,900 Z" fill="#141936" opacity="0.92"/>
-    ${Array.from({ length: 46 }, (_, i) => {
-      const x = (i * 173) % 1600; const y = (i * 97) % 420;
-      return `<circle cx="${x}" cy="${y}" r="${1.4 + (i % 3)}" fill="#ffe9bd" opacity="${0.35 + (i % 4) * 0.14}"/>`;
+    <path d="M0,600 L240,440 L450,560 L680,410 L920,570 L1150,440 L1380,560 L1600,430 L1600,900 L0,900 Z" fill="#232a52" opacity="0.85"/>
+    <path d="M0,740 L280,590 L540,710 L820,560 L1100,720 L1360,590 L1600,700 L1600,900 L0,900 Z" fill="#171d3d" opacity="0.95"/>
+    <path d="M60,820 C360,720 520,760 760,640 C1000,520 1180,560 1420,430" fill="none"
+      stroke="#d64533" stroke-width="5" stroke-dasharray="1 16" stroke-linecap="round" opacity="0.75"/>
+    ${Array.from({ length: 40 }, (_, i) => {
+      const x = (i * 173) % 1600; const y = (i * 97) % 380;
+      return `<circle cx="${x}" cy="${y}" r="${1.4 + (i % 3)}" fill="#ffe9bd" opacity="${0.3 + (i % 4) * 0.14}"/>`;
     }).join('')}
   </svg></div>`;
 }
@@ -57,9 +43,10 @@ export function cardHtml(entry, opts = {}) {
     <span class="cost">${def.cost}</span>
     ${opts.key ? `<span class="key-hint">${opts.key}</span>` : ''}
     <h4>${def.name}</h4>
-    <div class="art">${def.icon}</div>
+    <div class="art">${cardArt(def.id)}</div>
     <div class="type-ribbon">${def.type}</div>
     <p class="desc">${def.desc}</p>
+    ${opts.synergy ? `<div class="synergy">${icon('blast', 'ic ic-sm')} ${opts.synergy}</div>` : ''}
     <div class="rarity-line">${def.rarity}${def.up ? ' · upgraded' : ''}</div>
   </button>`;
 }
@@ -67,72 +54,101 @@ export function cardHtml(entry, opts = {}) {
 function topbar(S, ui) {
   const relics = S.relics.map((id) => {
     const r = RELIC_BY_ID[id];
-    return `<span class="relic" title="${r.name} — ${r.desc}">${r.icon}</span>`;
+    return `<span class="relic" title="${r.name} — ${r.desc}">${icon(r.art)}</span>`;
   }).join('');
   const potions = S.potions.map((id, i) => {
     const p = POTION_BY_ID[id];
     const usable = S.screen === 'combat';
     return `<button class="potion" data-action="potion" data-idx="${i}" ${usable ? '' : 'disabled'}
-      title="${p.name} — ${p.desc}${usable ? ' (click to use)' : ''}">${p.icon}</button>`;
+      title="${p.name} — ${p.desc}${usable ? ' (click to use)' : ''}">${icon(p.art)}</button>`;
   }).join('');
   return `<header class="topbar">
     <div class="brand"><span class="seal">封</span>Paper Crane Post</div>
-    <span class="stat hp">❤️ ${S.hp}<span class="sub">/ ${S.maxHp} HP</span></span>
-    <span class="stat gold">🪙 ${S.gold}</span>
-    <span class="stat">🗺️ Floor ${Math.max(1, S.floor + 1)}<span class="sub">/ ${FLOORS}</span></span>
-    <button class="icon-btn deck-btn" data-action="deck">📚 Deck · ${S.deck.length} cards</button>
+    <span class="stat hp">${icon('heart')} ${S.hp}<span class="sub">/ ${S.maxHp} HP</span></span>
+    <span class="stat gold">${icon('coin')} ${S.gold}</span>
+    <span class="stat">${icon('map')} Floor ${Math.max(1, S.floor + 1)}<span class="sub">/ ${FLOORS}</span></span>
+    <button class="icon-btn deck-btn" data-action="deck">${icon('deck')} Deck · ${S.deck.length}</button>
     <div class="relic-row" aria-label="Relics">${relics}</div>
     <div class="potion-row" aria-label="Potions">${potions}</div>
     <div class="spacer"></div>
-    <span class="stat"><span class="sub">seed</span> ${S.seed}</span>
     <button class="icon-btn" data-action="help" title="How to play (H)">? Help</button>
-    <button class="icon-btn" data-action="mute" title="Mute (M)">${ui.muted ? '🔇' : '🔊'}</button>
+    <button class="icon-btn" data-action="mute" title="Mute (M)">${ui.muted ? 'Muted' : 'Sound'}</button>
   </header>`;
 }
 
+const STATUS_ICON = {
+  block: 'shield', might: 'might', plating: 'layers', thorns: 'thorn',
+  regen: 'moon', wind: 'wind', sun: 'sun', weak: 'spiral', exposed: 'target', ink: 'ink',
+};
+function chip(kind, text, cls = '') {
+  return `<span class="chip ${cls}">${icon(STATUS_ICON[kind] || 'sun', 'ic ic-sm')} ${text}</span>`;
+}
 function statusChips(S) {
   const C = S.combat;
   const chips = [];
-  if (C.block > 0) chips.push(`<span class="chip block-chip">🛡️ ${C.block} Block</span>`);
-  if (C.might) chips.push(`<span class="chip buff">💪 ${C.might} Might</span>`);
-  if (C.powers.plating) chips.push(`<span class="chip buff">🦢 ${C.powers.plating} Plating</span>`);
-  if (C.powers.thorns) chips.push(`<span class="chip buff">🌹 ${C.powers.thorns} Thorns</span>`);
-  if (C.powers.regen) chips.push(`<span class="chip buff">🌙 +${C.powers.regen} HP/turn</span>`);
-  if (C.powers.wind) chips.push(`<span class="chip buff">🌅 +${C.powers.wind} draw</span>`);
-  if (C.powers.sun) chips.push(`<span class="chip buff">☀️ +${C.powers.sun} Energy</span>`);
-  if (C.weak) chips.push(`<span class="chip debuff">🌀 ${C.weak} Weak</span>`);
-  if (C.exposed) chips.push(`<span class="chip debuff">🎯 ${C.exposed} Exposed</span>`);
-  return chips.join('') || '<span class="chip">No status effects</span>';
+  if (C.block > 0) chips.push(chip('block', `${C.block} Block`, 'block-chip'));
+  if (C.might) chips.push(chip('might', `${C.might} Might`, 'buff'));
+  if (C.powers.plating) chips.push(chip('plating', `${C.powers.plating} Plating`, 'buff'));
+  if (C.powers.thorns) chips.push(chip('thorns', `${C.powers.thorns} Thorns`, 'buff'));
+  if (C.powers.regen) chips.push(chip('regen', `+${C.powers.regen} HP/turn`, 'buff'));
+  if (C.powers.wind) chips.push(chip('wind', `+${C.powers.wind} draw`, 'buff'));
+  if (C.powers.sun) chips.push(chip('sun', `+${C.powers.sun} Energy`, 'buff'));
+  if (C.weak) chips.push(chip('weak', `${C.weak} Weak`, 'debuff'));
+  if (C.exposed) chips.push(chip('exposed', `${C.exposed} Exposed`, 'debuff'));
+  return chips.join('');
 }
-
 function enemyChips(e) {
   const chips = [];
-  if (e.block > 0) chips.push(`<span class="chip block-chip">🛡️ ${e.block}</span>`);
-  if (e.ink) chips.push(`<span class="chip ink-chip">🖋️ ${e.ink} Ink</span>`);
-  if (e.weak) chips.push(`<span class="chip debuff">🌀 ${e.weak} Weak</span>`);
-  if (e.exposed) chips.push(`<span class="chip debuff">🎯 ${e.exposed} Exposed</span>`);
-  if (e.might) chips.push(`<span class="chip buff">💪 +${e.might} Might</span>`);
+  if (e.block > 0) chips.push(chip('block', `${e.block}`, 'block-chip'));
+  if (e.ink) chips.push(chip('ink', `${e.ink} Ink`, 'ink-chip'));
+  if (e.weak) chips.push(chip('weak', `${e.weak} Weak`, 'debuff'));
+  if (e.exposed) chips.push(chip('exposed', `${e.exposed} Exposed`, 'debuff'));
+  if (e.might) chips.push(chip('might', `+${e.might} Might`, 'buff'));
   return chips.length ? `<div class="status-row">${chips.join('')}</div>` : '';
+}
+
+// Vertical route rail: every floor of the run in one strip — travelled
+// vermillion, current gold, the Registrar waiting at the top. Keeps the
+// room-map progression visible inside combat, not just on the map screen.
+function routeRail(S) {
+  const visitedFloors = new Set(S.visited.map((id) => nodeById(S, id)?.floor));
+  let nodes = '';
+  for (let f = FLOORS - 1; f >= 0; f--) {
+    const isBoss = f === FLOORS - 1;
+    const cur = S.floor === f;
+    const done = visitedFloors.has(f) && !cur;
+    const cls = isBoss ? 'rail-node boss' : cur ? 'rail-node current' : done ? 'rail-node done' : 'rail-node';
+    const glyph = isBoss ? icon('boss', 'ic ic-sm') : cur ? icon('feather', 'ic ic-sm') : done ? '✓' : `${f + 1}`;
+    nodes += `<div class="${cls}" title="Floor ${f + 1}${isBoss ? ' — Vesskar, the Storm Registrar' : ''}">${glyph}</div>`;
+  }
+  return `<aside class="route-rail" aria-label="Route progress: floor ${Math.max(1, S.floor + 1)} of ${FLOORS}">
+    <div class="rail-title">ROUTE</div>${nodes}<div class="rail-title">DAWN</div></aside>`;
 }
 
 function combatScreen(S, ui) {
   const C = S.combat;
   const selectedDef = C.selected >= 0 ? cardDef(C.hand[C.selected]) : null;
   const targeting = !!selectedDef;
+  const anyExposed = C.enemies.some((e) => !e.dead && e.exposed > 0);
+  const anyInk = C.enemies.some((e) => !e.dead && e.ink > 0);
+
   const enemies = C.enemies.map((e, i) => {
     const intent = intentText(S, e);
     const floater = e.floaters.length ? e.floaters[e.floaters.length - 1] : null;
-    const hit = Date.now() - e.flash < 420;
+    const hit = Date.now() - e.flash < 450;
+    const intentIcon = { attack: 'sword', block: 'shield', buff: 'up', debuff: 'spiral', ink: 'ink' }[intent.kind];
     return `<div class="enemy ${e.boss ? 'boss' : ''} ${e.dead ? 'dead' : ''} ${hit ? 'hit' : ''}
         ${targeting && !e.dead ? 'targetable' : ''}"
         ${targeting && !e.dead ? `data-action="enemy" data-idx="${i}" role="button" tabindex="0"` : ''}
         aria-label="${e.name}, ${e.hp} of ${e.maxHp} HP, intends ${intent.label}">
-      ${e.dead ? '<div class="intent"><small>delivered</small> ✉️</div>'
-        : `<div class="intent" title="Enemy intent: what it will do after your turn"><small>intent</small> ${intent.icon} ${intent.label}</div>`}
-      <div class="body">${e.icon}</div>
+      ${e.dead ? `<div class="intent done">${icon('envelope')} delivered</div>`
+        : `<div class="intent intent-${intent.kind}" title="Enemy intent: what it will do after your turn">
+             <small>intent</small> ${icon(intentIcon)} <b>${intent.label}</b></div>`}
+      <div class="body">${enemyArt(e.id, 'enemy-svg')}<div class="shadow"></div></div>
       ${floater ? `<div class="floater">${floater.text}</div>` : ''}
       <h4>${e.name}</h4>
-      <div class="hpbar"><i style="width:${Math.max(0, (e.hp / e.maxHp) * 100)}%"></i><span>❤️ ${e.hp} / ${e.maxHp}</span></div>
+      <div class="hpbar"><i style="width:${Math.max(0, (e.hp / e.maxHp) * 100)}%"></i>
+        <span>${icon('heart', 'ic ic-sm')} ${e.hp} / ${e.maxHp}</span></div>
       ${enemyChips(e)}
     </div>`;
   }).join('');
@@ -141,52 +157,60 @@ function combatScreen(S, ui) {
   const hand = C.hand.map((entry, i) => {
     const def = cardDef(entry);
     const mid = (n - 1) / 2;
+    let synergy = '';
+    if (def.fx.chainDraw || def.fx.chainBlock) synergy = C.chain >= 2 ? 'CHAIN READY' : `Chain ${C.chain}/2 to arm`;
+    else if (def.fx.dmg && anyExposed) synergy = 'SYNERGY +50% vs Exposed';
+    else if (def.fx.ink && anyInk) synergy = 'Ink stacks: ticks every turn';
     return cardHtml(entry, {
-      action: 'card', idx: i, key: i + 1,
-      rot: (i - mid) * 4.2, lift: Math.abs(i - mid) * 9,
+      action: 'card', idx: i, key: i + 1, synergy,
+      rot: (i - mid) * 3.6, lift: Math.abs(i - mid) * 8,
       unplayable: def.cost > C.energy, selected: C.selected === i,
     });
   }).join('');
 
+  const heroFloater = C.heroFloaters.length ? C.heroFloaters[C.heroFloaters.length - 1] : null;
+  const heroHit = Date.now() - C.heroFlash < 450;
+  const relicNames = S.relics.map((id) => RELIC_BY_ID[id].name).join(' · ');
   const banner = targeting
-    ? `🎯 ${selectedDef.name} — click an enemy to deliver it (Esc to cancel)`
-    : `Turn ${C.turn} · Play cards with mouse or keys 1–${Math.max(1, n)} · E ends turn`;
+    ? `${selectedDef.name} — click an enemy to deliver it (Esc to cancel)`
+    : `Turn ${C.turn} · ${C.kind === 'boss' ? 'Vesskar, the Storm Registrar' : C.kind === 'elite' ? 'Elite ambush — win a relic' : `Sky-road ambush · Floor ${S.floor + 1}`} · keys 1–${Math.max(1, n)} play, E ends turn`;
+  const chainPips = [0, 1, 2].map((i) =>
+    `<i class="${C.chain > i ? 'on' : ''}"></i>`).join('');
 
   return `<main class="screen">${sceneSvg()}
     <div class="combat-layout">
-      <section class="panel player-card">
-        ${craneSvg('avatar')}
+      <section class="hero ${heroHit ? 'hit' : ''}" aria-label="Wren, courier, ${S.hp} of ${S.maxHp} HP">
+        <div class="hero-art">${craneSvg('hero-crane')}<div class="shadow"></div>
+          ${heroFloater ? `<div class="floater hero-floater">${heroFloater.text}</div>` : ''}</div>
         <h3>Wren, Courier</h3>
-        <div class="role">last crane of the Paper Crane Post</div>
-        <div class="hpbar"><i style="width:${(S.hp / S.maxHp) * 100}%"></i><span>❤️ ${S.hp} / ${S.maxHp}</span></div>
+        <div class="hpbar hero-hp"><i style="width:${(S.hp / S.maxHp) * 100}%"></i>
+          <span>${icon('heart', 'ic ic-sm')} ${S.hp} / ${S.maxHp}</span></div>
         <div class="status-row">${statusChips(S)}</div>
-        <div class="kv"><span>Deck</span><b>${S.deck.length} cards</b></div>
-        <div class="kv"><span>Relics</span><b>${S.relics.length}</b></div>
-        <div class="kv"><span>Gold</span><b>🪙 ${S.gold}</b></div>
+        ${relicNames ? `<div class="hero-relics">${icon('compass', 'ic ic-sm')} ${relicNames}</div>` : ''}
+        <div class="hero-log">${S.log.slice(-2).map((l) => `<p>${l}</p>`).join('')}</div>
       </section>
-      <section class="arena">
-        <div class="arena-title">${C.kind === 'boss' ? '👹 The Registrar’s Roof' : C.kind === 'elite' ? '💀 Elite Ambush' : `⚔️ Sky-Road Ambush · Floor ${S.floor + 1}`}</div>
-        ${enemies}
-      </section>
-      <aside class="panel log-panel">
-        <h3>📜 Flight Log</h3>
-        <ul>${S.log.slice(-7).map((l) => `<li>${l}</li>`).join('')}</ul>
-      </aside>
+      <section class="arena">${enemies}</section>
+      ${routeRail(S)}
     </div>
     <div class="hand-zone">
       <div class="turn-banner">${banner}</div>
       <div class="energy-orb" aria-label="Energy ${C.energy} of ${C.maxEnergy + C.powers.sun}">
-        <div><div class="num">☀️${C.energy}</div><div class="lbl">ENERGY / ${C.maxEnergy + C.powers.sun}</div></div>
+        <div><div class="num">${icon('sun', 'ic ic-energy')}${C.energy}</div>
+        <div class="lbl">ENERGY / ${C.maxEnergy + C.powers.sun}</div></div>
       </div>
-      <div class="pile draw"><span class="n">📚 ${C.drawPile.length}</span>Draw pile</div>
-      <div class="hand">${hand || '<p style="padding-bottom:90px;font-family:var(--serif);font-size:19px">Your hand is empty — end the turn.</p>'}</div>
-      <div class="pile discard"><span class="n">🗑️ ${C.discard.length}</span>Discard</div>
-      <button class="big-btn end-turn" data-action="end-turn">End Turn ⏭️</button>
+      <div class="pile draw"><span class="n">${icon('deck')} ${C.drawPile.length}</span>Draw pile</div>
+      <div class="chain-meter" title="Chain: your 3rd+ card each turn deals +2 damage and gains +2 Block">
+        <span>CHAIN</span><div class="pips">${chainPips}</div>
+        <b>${C.chain >= 3 ? `x${C.chain} +2` : C.chain === 2 ? 'next card +2!' : '3rd card +2'}</b>
+      </div>
+      <div class="hand">${hand || '<p class="empty-hand">Your hand is empty — end the turn.</p>'}</div>
+      <div class="pile discard"><span class="n">${icon('trash')} ${C.discard.length}</span>Discard</div>
+      <button class="big-btn end-turn" data-action="end-turn">End Turn ${icon('up', 'ic ic-flip')}</button>
     </div>
   </main>`;
 }
 
-function laneX(node) { return node.x ?? 50; } // percent, jittered at gen time
+function laneX(node) { return node.x ?? 50; }
 function floorY(node) { return node.y ?? 50; }
 
 function mapScreen(S) {
@@ -199,11 +223,10 @@ function mapScreen(S) {
       const x1 = laneX(node) * 10, y1 = floorY(node) * 10;
       const x2 = laneX(target) * 10, y2 = floorY(target) * 10;
       const travelled = visited.has(node.id) && visited.has(nextId);
-      const open = (S.nodeId === node.id || (S.floor < 0 && node.floor === 0)) && reachable.has(nextId)
-        || (S.floor < 0 && node.floor === 0);
+      const open = S.nodeId === node.id && reachable.has(nextId);
       const style = travelled
         ? 'stroke:#d64533;stroke-width:7;opacity:.95'
-        : open && S.nodeId === node.id
+        : open
           ? 'stroke:#e9b44c;stroke-width:6;stroke-dasharray:14 9;opacity:1'
           : 'stroke:#f6ecd7;stroke-width:3.4;stroke-dasharray:2 11;stroke-linecap:round;opacity:.55';
       roads += `<path d="M${x1},${y1} Q${(x1 + x2) / 2},${(y1 + y2) / 2 - 26} ${x2},${y2}" fill="none" style="${style}"/>`;
@@ -219,36 +242,36 @@ function mapScreen(S) {
       isReachable ? 'reachable' : 'locked'].join(' ');
     nodes += `<button class="${cls}" style="left:${laneX(node)}%;top:${floorY(node)}%"
         ${isReachable ? `data-action="node" data-id="${node.id}"` : 'disabled'}
-        title="${room.label} — ${room.hint}" aria-label="Floor ${node.floor + 1}: ${room.label}. ${room.hint}">${room.icon}</button>`;
+        title="${room.label} — ${room.hint}" aria-label="Floor ${node.floor + 1}: ${room.label}. ${room.hint}">${icon(room.art)}</button>`;
     if (isReachable || node.type === 'boss' || node.type === 'elite') {
-      nodes += `<div class="node-label" style="left:${laneX(node)}%;top:calc(${floorY(node)}% + ${node.type === 'boss' ? 44 : 28}px)">${room.label}</div>`;
+      nodes += `<div class="node-label" style="left:${laneX(node)}%;top:calc(${floorY(node)}% + ${node.type === 'boss' ? 46 : 30}px)">${room.label}</div>`;
     }
   }
   const counts = {};
   for (const c of S.deck) counts[CARD_BY_ID[c.id].type] = (counts[CARD_BY_ID[c.id].type] || 0) + 1;
   const legend = Object.entries(ROOM_TYPES).map(([, r]) =>
-    `<div><span>${r.icon}</span><b>${r.label}</b><span>${r.hint}</span></div>`).join('');
+    `<div><span class="legend-ic">${icon(r.art)}</span><b>${r.label}</b><span>${r.hint}</span></div>`).join('');
   return `<main class="screen">${sceneSvg()}
     <div class="map-layout">
       <section class="map-board" aria-label="Sky map of rooms">
         <svg class="roads" viewBox="0 0 1000 1000" preserveAspectRatio="none">${roads}</svg>
         <div class="map-head">
-          <div><h2>🗺️ The Sky-Road Map</h2>
-          <div class="sub">Choose a glowing roost. Every road climbs to the Registrar — pick the route your deck can survive.</div></div>
+          <div><h2>The Sky-Road Map</h2>
+          <div class="sub">Choose a glowing roost. Every road climbs to the Registrar.</div></div>
           <div class="floor-pill">Floor ${Math.max(1, S.floor + 1)} / ${FLOORS}</div>
         </div>
         ${nodes}
       </section>
       <aside class="panel side-panel">
-        <h3>✉️ The Sealed Letter</h3>
+        <h3>${icon('envelope')} The Sealed Letter</h3>
         <p>Deliver it to the <b>Dawn Roost</b> atop floor ${FLOORS}. Battles earn gold and new cards;
         elites guard relics; hearths heal or upgrade. Death ends the run — the deck is the route.</p>
         <div class="legend">${legend}</div>
-        <div class="kv"><span>❤️ Health</span><b>${S.hp} / ${S.maxHp}</b></div>
-        <div class="kv"><span>🪙 Gold</span><b>${S.gold}</b></div>
-        <div class="kv"><span>📚 Deck</span><b>${S.deck.length} cards (${counts.attack || 0}⚔️ ${counts.skill || 0}🛡️ ${counts.power || 0}✨)</b></div>
-        <div class="kv"><span>🧭 Relics</span><b>${S.relics.length}</b></div>
-        <div class="kv"><span>💀 Foes delivered</span><b>${S.stats.kills}</b></div>
+        <div class="kv"><span>${icon('heart', 'ic ic-sm')} Health</span><b>${S.hp} / ${S.maxHp}</b></div>
+        <div class="kv"><span>${icon('coin', 'ic ic-sm')} Gold</span><b>${S.gold}</b></div>
+        <div class="kv"><span>${icon('deck', 'ic ic-sm')} Deck</span><b>${S.deck.length} cards (${counts.attack || 0} atk · ${counts.skill || 0} skill · ${counts.power || 0} power)</b></div>
+        <div class="kv"><span>${icon('compass', 'ic ic-sm')} Relics</span><b>${S.relics.length}</b></div>
+        <div class="kv"><span>${icon('skull', 'ic ic-sm')} Foes delivered</span><b>${S.stats.kills}</b></div>
       </aside>
     </div>
   </main>`;
@@ -256,14 +279,14 @@ function mapScreen(S) {
 
 function rewardScreen(S) {
   const R = S.reward;
-  const banners = [`<span class="stat gold">🪙 +${R.gold} gold</span>`];
-  if (R.potion) banners.push(`<span class="stat">${POTION_BY_ID[R.potion].icon} ${POTION_BY_ID[R.potion].name}</span>`);
-  if (R.relic) banners.push(`<span class="stat">${RELIC_BY_ID[R.relic].icon} Relic: ${RELIC_BY_ID[R.relic].name}</span>`);
+  const banners = [`<span class="stat gold">${icon('coin')} +${R.gold} gold</span>`];
+  if (R.potion) banners.push(`<span class="stat">${icon(POTION_BY_ID[R.potion].art)} ${POTION_BY_ID[R.potion].name}</span>`);
+  if (R.relic) banners.push(`<span class="stat relic-banner">${icon(RELIC_BY_ID[R.relic].art)} Relic: ${RELIC_BY_ID[R.relic].name} — ${RELIC_BY_ID[R.relic].desc}</span>`);
   return `<main class="screen">${sceneSvg()}
     <div class="center-stage">
-      <h2>${R.elite ? '💀 Elite Delivered!' : '✉️ Route Cleared!'}</h2>
+      <h2>${R.elite ? 'Elite Delivered!' : 'Route Cleared!'}</h2>
       <div class="reward-banner">${banners.join('')}</div>
-      <p class="tagline">Choose one letter to fold into your deck (${S.deck.length} cards) — or travel light.</p>
+      <p class="tagline">Choose one letter to fold into your deck (${S.deck.length} cards) — or travel light and keep it lean.</p>
       <div class="card-row">${R.cards.map((entry, i) => cardHtml(entry, { action: 'reward', idx: i, cls: 'big', key: i + 1 })).join('')}</div>
       <button class="ghost-btn" data-action="reward-skip">Skip — keep the deck lean</button>
     </div>
@@ -275,38 +298,38 @@ function shopScreen(S) {
   const cards = shop.cards.map((item, i) => `
     <div class="${item.sold ? 'sold' : ''}">
       ${cardHtml(item.entry, { action: 'shop-card', idx: i })}
-      <div class="price-tag ${S.gold < item.price ? 'cant' : ''}">🪙 ${item.price}</div>
+      <div class="price-tag ${S.gold < item.price ? 'cant' : ''}">${icon('coin', 'ic ic-sm')} ${item.price}</div>
     </div>`).join('');
   const relic = shop.relic ? `
-    <div class="panel choice-card ${shop.relic.sold ? 'sold' : ''}" style="width:230px;padding:18px">
-      <div class="icon">${RELIC_BY_ID[shop.relic.id].icon}</div>
+    <div class="panel choice-card ${shop.relic.sold ? 'sold' : ''}">
+      <div class="choice-ic">${icon(RELIC_BY_ID[shop.relic.id].art, 'ic ic-xl')}</div>
       <h3>${RELIC_BY_ID[shop.relic.id].name}</h3>
       <p>${RELIC_BY_ID[shop.relic.id].desc}</p>
-      <button class="big-btn" data-action="shop-relic" ${S.gold < shop.relic.price ? 'disabled' : ''}>🪙 ${shop.relic.price}</button>
+      <button class="big-btn" data-action="shop-relic" ${S.gold < shop.relic.price ? 'disabled' : ''}>${icon('coin', 'ic ic-sm')} ${shop.relic.price}</button>
     </div>` : '';
   const potions = shop.potions.map((item, i) => `
-    <div class="panel choice-card ${item.sold ? 'sold' : ''}" style="width:200px;padding:16px">
-      <div class="icon">${POTION_BY_ID[item.id].icon}</div>
-      <h3 style="font-size:19px">${POTION_BY_ID[item.id].name}</h3>
+    <div class="panel choice-card ${item.sold ? 'sold' : ''}">
+      <div class="choice-ic">${icon(POTION_BY_ID[item.id].art, 'ic ic-xl')}</div>
+      <h3>${POTION_BY_ID[item.id].name}</h3>
       <p>${POTION_BY_ID[item.id].desc}</p>
       <button class="big-btn" data-action="shop-potion" data-idx="${i}"
-        ${S.gold < item.price || S.potions.length >= 3 ? 'disabled' : ''}>🪙 ${item.price}</button>
+        ${S.gold < item.price || S.potions.length >= 3 ? 'disabled' : ''}>${icon('coin', 'ic ic-sm')} ${item.price}</button>
     </div>`).join('');
   return `<main class="screen">${sceneSvg()}
-    <div class="center-stage" style="justify-content:flex-start;padding-top:26px">
-      <h2>🛒 The Sky Market</h2>
-      <div class="reward-banner"><span class="stat gold">🪙 ${S.gold} gold</span>
-        <span class="stat">📚 Deck · ${S.deck.length} cards</span>
-        <span class="stat">🧪 Potions · ${S.potions.length}/3</span></div>
+    <div class="center-stage shop-stage">
+      <h2>The Sky Market</h2>
+      <div class="reward-banner"><span class="stat gold">${icon('coin')} ${S.gold} gold</span>
+        <span class="stat">${icon('deck')} Deck · ${S.deck.length} cards</span>
+        <span class="stat">${icon('flask')} Potions · ${S.potions.length}/3</span></div>
       <div class="shop-grid">${cards}</div>
       <div class="choice-row">${relic}${potions}
-        <div class="panel choice-card ${shop.removed ? 'sold' : ''}" style="width:230px;padding:18px">
-          <div class="icon">🗑️</div><h3>Retire a Card</h3>
+        <div class="panel choice-card ${shop.removed ? 'sold' : ''}">
+          <div class="choice-ic">${icon('trash', 'ic ic-xl')}</div><h3>Retire a Card</h3>
           <p>Remove one card from your deck, forever. Lean decks win routes.</p>
-          <button class="big-btn" data-action="shop-remove" ${S.gold < shop.removePrice ? 'disabled' : ''}>🪙 ${shop.removePrice}</button>
+          <button class="big-btn" data-action="shop-remove" ${S.gold < shop.removePrice ? 'disabled' : ''}>${icon('coin', 'ic ic-sm')} ${shop.removePrice}</button>
         </div>
       </div>
-      <button class="big-btn" data-action="leave">Fly On 🕊️</button>
+      <button class="big-btn" data-action="leave">Fly On ${icon('feather', 'ic ic-sm')}</button>
     </div>
   </main>`;
 }
@@ -315,14 +338,14 @@ function restScreen(S) {
   const healAmt = Math.floor(S.maxHp * 0.3);
   return `<main class="screen">${sceneSvg()}
     <div class="center-stage">
-      <h2>🔥 Hearth Roost</h2>
-      <p class="tagline">A warm chimney, a kettle, one quiet hour above the storm.</p>
+      <h2>${icon('fire', 'ic ic-xl')} Hearth Roost</h2>
+      <p class="tagline">A warm chimney, a kettle, one quiet hour above the storm. One choice only — rest, or refold.</p>
       <div class="choice-row">
-        <div class="panel choice-card"><div class="icon">🍵</div><h3>Rest</h3>
+        <div class="panel choice-card"><div class="choice-ic">${icon('tea', 'ic ic-xl')}</div><h3>Rest</h3>
           <p>Heal ${healAmt} HP (30% of max). Currently ${S.hp} / ${S.maxHp}.</p>
           <button class="big-btn" data-action="rest-heal">Heal +${healAmt}</button></div>
-        <div class="panel choice-card"><div class="icon">🔨</div><h3>Refold a Card</h3>
-          <p>Upgrade one card in your deck — stronger numbers, sometimes cheaper.</p>
+        <div class="panel choice-card"><div class="choice-ic">${icon('hammer', 'ic ic-xl')}</div><h3>Refold a Card</h3>
+          <p>Upgrade one card in your deck — stronger numbers, sometimes cheaper. You cannot do both.</p>
           <button class="big-btn" data-action="rest-upgrade">Upgrade a Card</button></div>
       </div>
     </div>
@@ -332,8 +355,8 @@ function restScreen(S) {
 function eventScreen(S) {
   const E = S.event;
   const body = E.done
-    ? `<p style="font-size:19px;font-weight:700;color:var(--ink)">${E.result}</p>
-       <div style="margin-top:22px"><button class="big-btn" data-action="leave">Fly On 🕊️</button></div>`
+    ? `<p class="event-result">${E.result}</p>
+       <div style="margin-top:22px"><button class="big-btn" data-action="leave">Fly On ${icon('feather', 'ic ic-sm')}</button></div>`
     : `<div class="event-choices">${E.choices.map((c, i) => `
         <button class="event-choice" data-action="event" data-idx="${i}">
           <span><b>${i + 1}.</b> ${c.label}</span><small>${c.hint}</small>
@@ -341,7 +364,7 @@ function eventScreen(S) {
   return `<main class="screen">${sceneSvg()}
     <div class="center-stage">
       <div class="panel event-card">
-        <div class="icon">${E.icon}</div>
+        <div class="choice-ic">${icon(E.art || 'envelope', 'ic ic-xl')}</div>
         <h3>${E.title}</h3>
         <p>${E.text}</p>
         ${body}
@@ -354,14 +377,14 @@ function treasureScreen(S) {
   const R = S.reward;
   return `<main class="screen">${sceneSvg()}
     <div class="center-stage">
-      <h2>🎁 A Lost Parcel!</h2>
-      <div style="font-size:110px">📦</div>
+      <h2>A Lost Parcel!</h2>
+      <div class="treasure-art">${icon('gift', 'ic ic-huge')}</div>
       <div class="reward-banner">
-        <span class="stat gold">🪙 +${R.gold} gold</span>
-        ${R.potion ? `<span class="stat">${POTION_BY_ID[R.potion].icon} ${POTION_BY_ID[R.potion].name}</span>` : ''}
+        <span class="stat gold">${icon('coin')} +${R.gold} gold</span>
+        ${R.potion ? `<span class="stat">${icon(POTION_BY_ID[R.potion].art)} ${POTION_BY_ID[R.potion].name}</span>` : ''}
       </div>
       <p class="tagline">Addressed to nobody. Claimed by the only courier left.</p>
-      <button class="big-btn" data-action="leave">Fly On 🕊️</button>
+      <button class="big-btn" data-action="leave">Fly On ${icon('feather', 'ic ic-sm')}</button>
     </div>
   </main>`;
 }
@@ -377,46 +400,16 @@ function endScreen(S) {
   return `<main class="screen">${sceneSvg()}
     <div class="center-stage">
       ${craneSvg('title-crane')}
-      <h2>${win ? '🌅 <em>Delivered!</em> The Dawn Roost' : '🌧️ The Letter Falls…'}</h2>
-      <p class="tagline" style="max-width:720px;text-align:center">${win
+      <h2>${win ? '<em>Delivered!</em> The Dawn Roost' : 'The Letter Falls…'}</h2>
+      <p class="tagline end-tag">${win
         ? 'The seal breaks like sunrise. Vesskar’s stamp fades, the sky-roads reopen, and every grounded crane looks up.'
         : 'Somewhere below the clouds, a sealed letter settles into the reeds. The Post will send another crane. It always does.'}</p>
-      <div class="end-stats" style="width:min(880px,92vw)">${stats}</div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center">
-        <button class="big-btn" data-action="again">🕊️ Fly a New Run</button>
-        <button class="ghost-btn" data-action="deck">📚 View Final Deck (${S.deck.length})</button>
+      <div class="end-stats">${stats}</div>
+      <div class="end-btns">
+        <button class="big-btn" data-action="again">Fly a New Run</button>
+        <button class="ghost-btn" data-action="deck">View Final Deck (${S.deck.length})</button>
       </div>
       <p class="tagline">seed: ${S.seed}</p>
-    </div>
-  </main>`;
-}
-
-function titleScreen(ui) {
-  return `<main class="screen title-screen">${sceneSvg()}
-    ${craneSvg('title-crane')}
-    <h1 class="title">Paper Crane <em>Post</em></h1>
-    <p class="tagline">Fold letters into cards. Chart the sky. Outfly the Storm Court.</p>
-    <div class="panel title-card">
-      <p>You are <b>Wren</b>, last courier of the Paper Crane Post, carrying one sealed letter
-      to the Dawn Roost. Climb a <b>branching map of ${FLOORS} floors</b> — battles, elites, markets,
-      hearths and strange letters — building your deck card by card. Read every enemy's
-      <b>intent</b>, spend your <b>☀️ Energy</b> wisely, and deliver the letter past
-      <b>Vesskar, the Storm Registrar</b>.</p>
-      <div class="how-row">
-        <span class="how-chip">🗺️ Branching map</span>
-        <span class="how-chip">📚 36 cards to draft</span>
-        <span class="how-chip">⚔️ Enemy intents</span>
-        <span class="how-chip">☀️ Energy &amp; combos</span>
-        <span class="how-chip">🧭 Relics &amp; potions</span>
-        <span class="how-chip">👹 Boss finale</span>
-      </div>
-      <div class="seed-row">
-        <label for="seed-input" style="font-weight:800">Seed</label>
-        <input id="seed-input" value="${ui.seed}" maxlength="40" aria-label="Run seed">
-        <button class="big-btn" data-action="new-run">🕊️ Begin the Delivery</button>
-        <button class="ghost-btn" data-action="help" style="color:var(--ink);border-color:rgba(120,90,40,.6)">How to play</button>
-      </div>
-      <p style="margin-top:12px;font-size:13.5px">Mouse or keyboard · plays offline · same seed = same sky</p>
     </div>
   </main>`;
 }
@@ -428,12 +421,12 @@ function deckModal(S, ui) {
       return da.cost - db.cost || da.name.localeCompare(db.name);
     });
   const picking = ui.pickMode;
-  const title = picking === 'remove' ? '🗑️ Choose a card to retire'
-    : picking === 'upgrade' ? '🔨 Choose a card to upgrade'
-    : `📚 Your Deck — ${S.deck.length} cards`;
+  const title = picking === 'remove' ? 'Choose a card to retire'
+    : picking === 'upgrade' ? 'Choose a card to upgrade'
+    : `Your Deck — ${S.deck.length} cards`;
   const sub = picking === 'remove' ? `Removing costs ${S.shop?.removePrice ?? 75} gold and is permanent.`
     : picking === 'upgrade' ? 'Upgraded cards gain stronger numbers (shown with a +).'
-    : 'Every letter you have folded into the route so far. Costs are ☀️ Energy.';
+    : 'Every letter you have folded into the route so far. Costs are Energy.';
   const cards = sorted.map(({ entry, i }) => {
     const disabled = picking === 'upgrade' && entry.up;
     return `<div class="${disabled ? 'sold' : ''}">${cardHtml(entry, {
@@ -442,8 +435,8 @@ function deckModal(S, ui) {
   }).join('');
   return `<div class="modal-backdrop" data-action="close-modal">
     <div class="panel modal" role="dialog" aria-label="${title}">
-      <div class="close-row"><h3>${title}</h3>
-        <button class="icon-btn" data-action="close-modal" style="color:var(--ink);border-color:rgba(120,90,40,.6)">✕ Close (Esc)</button></div>
+      <div class="close-row"><h3>${icon('deck')} ${title}</h3>
+        <button class="icon-btn dark" data-action="close-modal">✕ Close (Esc)</button></div>
       <p class="sub">${sub}</p>
       <div class="deck-grid">${cards}</div>
     </div>
@@ -452,26 +445,27 @@ function deckModal(S, ui) {
 
 function helpModal() {
   return `<div class="modal-backdrop" data-action="close-modal">
-    <div class="panel modal" role="dialog" aria-label="How to play" style="max-width:920px">
-      <div class="close-row"><h3>✉️ How to Play</h3>
-        <button class="icon-btn" data-action="close-modal" style="color:var(--ink);border-color:rgba(120,90,40,.6)">✕ Close (Esc)</button></div>
-      <p class="sub">A complete run takes about 15 minutes. Death is permanent; the seed is not.</p>
+    <div class="panel modal help-modal" role="dialog" aria-label="How to play">
+      <div class="close-row"><h3>${icon('envelope')} How to Play</h3>
+        <button class="icon-btn dark" data-action="close-modal">✕ Close (Esc)</button></div>
+      <p class="sub">You are Wren, last courier of the Paper Crane Post. Carry the sealed letter up
+      ${FLOORS} floors of branching sky-roads to the Dawn Roost, past Vesskar, the Storm Registrar.
+      A run takes about 15 minutes. Death is permanent; the seed is not.</p>
       <div class="help-grid">
-        <div><b>🗺️ The map.</b> Pick a glowing roost each floor. Battles draft new cards, elites drop relics, hearths heal or upgrade, markets sell power. Floor ${FLOORS} is the boss.</div>
-        <div><b>☀️ Energy.</b> You start each turn with 3 Energy and draw 5 cards. Unspent Energy is lost — fold boldly.</div>
-        <div><b>⚔️ Intents.</b> The pill above each enemy is exactly what it will do after your turn. Block the big hits, race the buffs.</div>
-        <div><b>🛡️ Block</b> absorbs damage, then expires at the start of your next turn. <b>🖋️ Ink</b> ticks damage every enemy turn. <b>🌀 Weak</b> cuts attack damage 25%. <b>🎯 Exposed</b> takes +50% damage. <b>💪 Might</b> adds damage to every hit.</div>
-        <div><b>📚 Deck-building.</b> A lean deck draws its best cards more often. Skipping rewards and retiring starters is often stronger than adding.</div>
-        <div><b>🧪 Potions</b> are free actions — click one in the top bar during combat. You can carry 3.</div>
-        <div><b>⌨️ Keys.</b> <kbd>1</kbd>–<kbd>9</kbd> play/select a card, click an enemy to target, <kbd>E</kbd> end turn, <kbd>D</kbd> deck, <kbd>H</kbd> help, <kbd>M</kbd> mute, <kbd>Esc</kbd> cancel/close.</div>
-        <div><b>🌱 Seeds.</b> The seed fixes the map, drafts and enemies. Share a seed to race the same sky.</div>
+        <div><b>The map.</b> Pick a glowing roost each floor. Battles draft new cards, elites drop relics, hearths heal or upgrade (never both), markets sell power and retire cards. Floor ${FLOORS} is the boss.</div>
+        <div><b>Energy &amp; Chain.</b> 3 Energy and 5 cards a turn. Your 3rd+ card each turn is Chained: +2 damage, +2 Block — sequence cheap cards first.</div>
+        <div><b>Intents.</b> The pill above each enemy is exactly what it will do after your turn: sword = attack, shield = block, arrow = buff, spiral = curse, droplet = ink. Block the big hits, race the buffs.</div>
+        <div><b>Status.</b> Block absorbs damage then expires. Ink ticks every enemy turn. Weak cuts attack damage 25%. Exposed takes +50% damage. Might adds damage to every hit.</div>
+        <div><b>Deck-building.</b> A lean deck draws its best cards more often. Skipping rewards and retiring starters is often stronger than adding.</div>
+        <div><b>Potions</b> are free actions — click one in the top bar during combat. You can carry 3.</div>
+        <div><b>Keys.</b> <kbd>1</kbd>–<kbd>9</kbd> play/select a card, click an enemy to target, <kbd>E</kbd> end turn, <kbd>D</kbd> deck, <kbd>H</kbd> help, <kbd>M</kbd> mute, <kbd>Esc</kbd> cancel/close.</div>
+        <div><b>Seeds.</b> The seed fixes the map, drafts and enemies. Add <kbd>?seed=your-words</kbd> to race the same sky.</div>
       </div>
     </div>
   </div>`;
 }
 
 export function renderApp(S, ui) {
-  if (!S) return titleScreen(ui) + (ui.modal === 'help' ? helpModal() : '');
   const screens = {
     map: mapScreen, combat: combatScreen, reward: rewardScreen, shop: shopScreen,
     rest: restScreen, event: eventScreen, treasure: treasureScreen, end: endScreen,

@@ -39,7 +39,7 @@ function setEnemy(S, idx, id, hp, moveIdx, statuses = {}) {
   const def = ENEMY_BY_ID[id];
   const e = S.combat.enemies[idx];
   Object.assign(e, {
-    id, name: def.name, icon: def.icon, hp, maxHp: def.hp[1],
+    id, name: def.name, hp, maxHp: def.hp[1],
     moveIdx, block: 0, ink: 0, weak: 0, exposed: 0, might: 0,
     elite: !!def.elite, boss: !!def.boss, dead: false, floaters: [],
   }, statuses);
@@ -86,9 +86,9 @@ export function stageShot(name, seed) {
     const boss = setEnemy(S, 0, 'boss-storm', 96, 4, { ink: 5, exposed: 2, might: 3 });
     boss.maxHp = 138;
     boss.floaters.push({ text: '-18', at: Date.now() });
-    boss.flash = Date.now();
     const C = S.combat;
     C.turn = 6;
+    C.chain = 2;
     C.energy = 4;
     C.block = 12;
     C.might = 3;
@@ -118,11 +118,12 @@ export function stageShot(name, seed) {
   setEnemy(S, 2, 'ink-blot', 24, 0, { block: 6 });
   const C = S.combat;
   C.turn = 3;
+  C.chain = 2;
   C.energy = 3;
   C.block = 8;
   C.might = 1;
   C.powers.plating = 3;
-  setHand(S, ['storm-calligraphy', 'double-fold', 'ink-storm', 'feather-step', 'sealed-order', 'crane-dart']);
+  setHand(S, ['storm-calligraphy', 'chain-letter', 'ink-storm', 'seal-breaker', 'feather-step', 'crane-dart']);
   C.drawPile = C.drawPile.slice(0, 8);
   C.discard = S.deck.slice(0, 4).map((c) => ({ ...c }));
   S.log = [

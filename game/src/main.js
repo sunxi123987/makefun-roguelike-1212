@@ -20,8 +20,17 @@ const app = document.getElementById('app');
 const status = document.getElementById('status');
 const params = new URLSearchParams(location.search);
 
-let S = null;
 const ui = { modal: null, pickMode: null, muted: false, seed: params.get('seed') || randomSeed() };
+
+// First screen is the fight itself: a fresh run drops straight into the
+// floor-1 ambush (hand, energy, intents, route rail all live), and the
+// branching map opens after the first reward. No title page in the way.
+function startRun(seed) {
+  const run = newRun(seed);
+  enterNode(run, run.map[0][1] || run.map[0][0]);
+  return run;
+}
+let S = startRun(ui.seed);
 
 if (params.get('shot')) {
   S = stageShot(params.get('shot'), ui.seed);
@@ -64,14 +73,7 @@ function tryPlayCard(idx) {
 }
 
 const actions = {
-  'new-run': () => {
-    const input = document.getElementById('seed-input');
-    ui.seed = (input?.value || ui.seed).trim() || randomSeed();
-    S = newRun(ui.seed);
-    ui.modal = null;
-    afterAction(sfx.card);
-  },
-  again: () => { S = null; ui.seed = randomSeed(); ui.modal = null; render(); },
+  again: () => { ui.seed = randomSeed(); S = startRun(ui.seed); ui.modal = null; afterAction(sfx.card); },
   node: (el) => {
     const node = nodeById(S, el.dataset.id);
     if (node) { enterNode(S, node); afterAction(sfx.card); }
@@ -121,10 +123,7 @@ app.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.target.tagName === 'INPUT') {
-    if (event.key === 'Enter') actions['new-run']();
-    return;
-  }
+  if (event.target.tagName === 'INPUT') return;
   const key = event.key.toLowerCase();
   if (key === 'escape') {
     if (ui.modal) { ui.modal = null; ui.pickMode = null; render(); }
@@ -133,10 +132,6 @@ document.addEventListener('keydown', (event) => {
   }
   if (key === 'm') { actions.mute(); return; }
   if (key === 'h') { ui.modal = ui.modal === 'help' ? null : 'help'; render(); return; }
-  if (!S) {
-    if (key === 'enter' || key === ' ') { event.preventDefault(); actions['new-run'](); }
-    return;
-  }
   if (key === 'd' && !ui.modal) { actions.deck(); return; }
   if (ui.modal) return;
   if (S.screen === 'combat') {

@@ -55,12 +55,12 @@ export function genMap(rng) {
         // Organic jitter so the chart reads as a hand-drawn sky-road,
         // not a spreadsheet grid. Stored on the node; render uses it as-is.
         x: 13 + spread * 74 + (rng.next() - 0.5) * 9,
-        y: 94 - f * 6.35 + (rng.next() - 0.5) * 1.6,
+        y: 94 - f * 6.0 + (rng.next() - 0.5) * 1.6,
       });
     }
     floors.push(row);
   }
-  floors.push([{ id: 'boss', floor: FLOORS - 1, lane: 0, lanes: 1, type: 'boss', next: [], x: 50, y: 10.5 }]);
+  floors.push([{ id: 'boss', floor: FLOORS - 1, lane: 0, lanes: 1, type: 'boss', next: [], x: 50, y: 15 }]);
 
   for (let f = 0; f < floors.length - 1; f++) {
     const cur = floors[f];
@@ -170,7 +170,7 @@ export function startCombat(S, kind) {
     const def = ENEMY_BY_ID[id];
     const hp = S.rng.int(def.hp[0], def.hp[1]) + (kind === 'battle' ? Math.floor(S.floor / 3) * 2 : 0);
     return {
-      uid: `${id}-${i}`, id, name: def.name, icon: def.icon,
+      uid: `${id}-${i}`, id, name: def.name,
       hp, maxHp: hp, block: 0, ink: 0, weak: 0, exposed: 0, might: 0,
       moveIdx: S.rng.int(0, def.moves.length - 1), elite: !!def.elite, boss: !!def.boss,
       flash: 0, floaters: [],
@@ -183,6 +183,7 @@ export function startCombat(S, kind) {
     energy: 0, maxEnergy: 3, block: 0, might: 0, weak: 0, exposed: 0,
     powers: { thorns: 0, regen: 0, wind: 0, sun: 0, plating: 0 },
     selected: -1, busy: false, over: false,
+    chain: 0, heroFlash: 0, heroFloaters: [],
   };
   if (S.relics.includes('brass-compass')) C.block += 6;
   if (S.relics.includes('iron-feather')) C.might += 1;
@@ -203,15 +204,15 @@ export function intentText(S, enemy) {
   const m = intentOf(enemy);
   if (m.kind === 'attack') {
     const per = Math.max(0, Math.floor((m.dmg + enemy.might) * (enemy.weak > 0 ? 0.75 : 1)));
-    return { icon: '⚔️', label: m.hits > 1 ? `${per}×${m.hits}` : `${per}`, kind: 'attack', total: per * (m.hits || 1) };
+    return { label: m.hits > 1 ? `${per}×${m.hits}` : `${per}`, kind: 'attack', total: per * (m.hits || 1) };
   }
-  if (m.kind === 'block') return { icon: '🛡️', label: `${m.value}`, kind: 'block', total: 0 };
-  if (m.kind === 'buff') return { icon: '⬆️', label: `+${m.value} Might`, kind: 'buff', total: 0 };
-  if (m.kind === 'ink') return { icon: '🖋️', label: `${m.value} Ink`, kind: 'ink', total: 0 };
+  if (m.kind === 'block') return { label: `${m.value}`, kind: 'block', total: 0 };
+  if (m.kind === 'buff') return { label: `+${m.value} Might`, kind: 'buff', total: 0 };
+  if (m.kind === 'ink') return { label: `${m.value} Ink`, kind: 'ink', total: 0 };
   const bits = [];
   if (m.weak) bits.push(`${m.weak} Weak`);
   if (m.exposed) bits.push(`${m.exposed} Exposed`);
-  return { icon: '🌀', label: bits.join(' · '), kind: 'debuff', total: 0 };
+  return { label: bits.join(' · '), kind: 'debuff', total: 0 };
 }
 
 function drawCards(S, n) {
@@ -240,6 +241,7 @@ export function startTurn(S, first = false) {
   const draw = 5 + C.powers.wind + (first && S.relics.includes('wide-satchel') ? 1 : 0);
   drawCards(S, draw);
   C.selected = -1;
+  C.chain = 0; // the Chain combo resets every turn
 }
 
 export function heal(S, n, quiet = false) {
@@ -277,6 +279,8 @@ function damagePlayer(S, raw, attacker) {
   C.block -= blocked;
   const dealt = dmg - blocked;
   S.hp -= dealt;
+  C.heroFlash = Date.now();
+  C.heroFloaters.push({ text: dealt > 0 ? `-${dealt}` : 'Blocked', at: Date.now() });
   if (attacker && C.powers.thorns > 0 && !attacker.dead) {
     damageEnemy(S, attacker, C.powers.thorns, 'thorns');
   }
@@ -305,6 +309,8 @@ export function playCard(S, handIdx, targetIdx = 0) {
   const def = cardDef(entry);
   if (def.cost > C.energy) return false;
   C.energy -= def.cost;
+  C.chain += 1;
+  const chained = C.chain >= 3; // 3rd+ card this turn: combo pays out
   C.hand.splice(handIdx, 1);
   C.selected = -1;
   S.stats.cardsPlayed += 1;
@@ -316,7 +322,8 @@ export function playCard(S, handIdx, targetIdx = 0) {
   let killed = false;
 
   if (fx.self) { S.hp -= fx.self; log(S, `${def.name} costs you ${fx.self} HP.`); }
-  if (fx.block) C.block += fx.block;
+  if (fx.block) C.block += fx.block + (chained ? 2 : 0); // Chain: +2 Block
+  if (fx.chainBlock && chained) C.block += fx.chainBlock;
   if (fx.blockPerHand) C.block += fx.blockPerHand * C.hand.length;
   if (fx.blockFromIntent) {
     const strongest = Math.max(0, ...alive.map((e) => intentText(S, e).total));
@@ -336,18 +343,20 @@ export function playCard(S, handIdx, targetIdx = 0) {
     if (fx.dmg) {
       const hits = fx.hits || 1;
       for (let h = 0; h < hits && !enemy.dead; h++) {
-        damageEnemy(S, enemy, fx.dmg + C.might, def.name);
+        damageEnemy(S, enemy, fx.dmg + C.might + (chained ? 2 : 0) // Chain: +2 damage
+          + (fx.exposedBonus && enemy.exposed > 0 ? fx.exposedBonus : 0), def.name);
       }
       if (enemy.dead) killed = true;
     }
   }
-  if (fx.dmg) log(S, `You play ${def.name}.`);
+  log(S, chained ? `Chain x${C.chain}! ${def.name} hits harder.` : `You play ${def.name}.`);
   if (killed && fx.onKill) {
     if (fx.onKill.energy) C.energy += fx.onKill.energy;
     if (fx.onKill.draw) drawCards(S, fx.onKill.draw);
     log(S, 'Delivered and signed for. Bonus!');
   }
   if (fx.draw) drawCards(S, fx.draw);
+  if (fx.chainDraw && chained) { drawCards(S, fx.chainDraw); log(S, 'Chain Letter pays out: draw 2.'); }
 
   if (fx.exhaust || def.type === 'power') C.exhaustPile.push(entry);
   else C.discard.push(entry);
