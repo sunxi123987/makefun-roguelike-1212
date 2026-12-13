@@ -108,6 +108,39 @@ export const CARDS = [
     desc: 'Gain 7 Block. Chain: if this is your 3rd+ card this turn, gain 7 more.',
     fx: { block: 7, chainBlock: 7 },
     up: { desc: 'Gain 10 Block. Chain: if this is your 3rd+ card this turn, gain 9 more.', fx: { block: 10, chainBlock: 9 } } },
+  // ---- stances, Retain and ink payoffs (v3 depth layer) -------------------
+  { id: 'open-wing', name: 'Open Wing', cost: 1, type: 'skill', rarity: 'uncommon',
+    desc: 'Stance — Gale: your attacks deal +2 damage. (Stances replace each other.)',
+    fx: { stance: 'gale' },
+    up: { cost: 0, desc: 'Stance — Gale: your attacks deal +2 damage. Draw 1.', fx: { stance: 'gale', draw: 1 } } },
+  { id: 'deep-ink-stance', name: 'Deep Ink', cost: 1, type: 'skill', rarity: 'uncommon',
+    desc: 'Stance — Inkwell: Ink ticks +2 and applying Ink also Exposes.',
+    fx: { stance: 'inkwell' },
+    up: { cost: 0, desc: 'Stance — Inkwell: Ink ticks +2 and applying Ink also Exposes. Draw 1.', fx: { stance: 'inkwell', draw: 1 } } },
+  { id: 'held-letter', name: 'Held Letter', cost: 1, type: 'skill', rarity: 'common',
+    desc: 'Retain. Gain 9 Block.',
+    fx: { block: 9, retain: true },
+    up: { desc: 'Retain. Gain 13 Block.', fx: { block: 13, retain: true } } },
+  { id: 'postponed-stamp', name: 'Postponed Stamp', cost: 2, type: 'attack', rarity: 'uncommon',
+    desc: 'Retain. Deal 13 damage. +8 if held last turn.',
+    fx: { dmg: 13, retain: true, retainedBonus: 8 },
+    up: { desc: 'Retain. Deal 17 damage. If retained last turn, deal 10 more.', fx: { dmg: 17, retain: true, retainedBonus: 10 } } },
+  { id: 'blot-the-page', name: 'Blot the Page', cost: 1, type: 'attack', rarity: 'uncommon',
+    desc: 'Deal 3x the target Ink as damage, then remove it.',
+    fx: { inkBurst: 3 },
+    up: { desc: 'Deal 4x the target Ink as damage, then remove it.', fx: { inkBurst: 4 } } },
+  { id: 'every-address', name: 'Every Address', cost: 1, type: 'attack', rarity: 'common',
+    desc: 'Deal 5 damage. Chain: hit again for 5.',
+    fx: { dmg: 5, chainRepeat: true },
+    up: { desc: 'Deal 7 damage. Chain: hit again for 7.', fx: { dmg: 7, chainRepeat: true } } },
+  { id: 'paper-tempest', name: 'Paper Tempest', cost: 2, type: 'attack', rarity: 'rare',
+    desc: 'Deal 7 damage to ALL. Chain: apply 2 Exposed to ALL.',
+    fx: { dmg: 7, aoe: true, chainExposed: 2 },
+    up: { desc: 'Deal 10 damage to ALL. Chain: apply 3 Exposed to ALL.', fx: { dmg: 10, aoe: true, chainExposed: 3 } } },
+  { id: 'last-post', name: 'The Last Post', cost: 0, type: 'skill', rarity: 'rare',
+    desc: 'Retain. Exhaust. Gain 2 Energy. Draw 2.',
+    fx: { energy: 2, draw: 2, retain: true, exhaust: true },
+    up: { desc: 'Retain. Exhaust. Gain 2 Energy and draw 3.', fx: { energy: 2, draw: 3, retain: true, exhaust: true } } },
 ];
 
 export const CARD_BY_ID = Object.fromEntries(CARDS.map((c) => [c.id, c]));
@@ -137,17 +170,17 @@ export const ENEMIES = [
   { id: 'post-bat', name: 'Post Bat', hp: [16, 22], tier: 1,
     moves: [{ kind: 'attack', dmg: 4, hits: 3 }, { kind: 'debuff', weak: 1 }, { kind: 'attack', dmg: 8 }] },
   { id: 'censor-owl', name: 'Censor Owl', hp: [28, 36], tier: 2,
-    moves: [{ kind: 'debuff', weak: 2 }, { kind: 'attack', dmg: 11 }, { kind: 'attack', dmg: 7, hits: 2 }, { kind: 'buff', value: 2 }] },
+    moves: [{ kind: 'seal', value: 1 }, { kind: 'attack', dmg: 11 }, { kind: 'attack', dmg: 7, hits: 2 }, { kind: 'buff', value: 2 }] },
   { id: 'ribbon-serpent', name: 'Ribbon Serpent', hp: [34, 43], tier: 2,
     moves: [{ kind: 'ink', value: 3 }, { kind: 'attack', dmg: 12 }, { kind: 'attack', dmg: 6, hits: 2 }] },
   { id: 'hail-imp', name: 'Hail Imp', hp: [25, 32], tier: 2,
     moves: [{ kind: 'attack', dmg: 5, hits: 3 }, { kind: 'block', value: 8 }, { kind: 'attack', dmg: 13 }] },
   { id: 'tornado-herald', name: 'Tornado Herald', hp: [40, 50], tier: 2,
-    moves: [{ kind: 'buff', value: 3 }, { kind: 'attack', dmg: 12 }, { kind: 'debuff', exposed: 1 }, { kind: 'attack', dmg: 9, hits: 2 }] },
+    moves: [{ kind: 'summon', value: 1 }, { kind: 'attack', dmg: 12 }, { kind: 'debuff', exposed: 1 }, { kind: 'attack', dmg: 9, hits: 2 }] },
   { id: 'elite-postmaster', name: 'The Black Postmaster', hp: [66, 76], tier: 3, elite: true,
-    moves: [{ kind: 'attack', dmg: 14 }, { kind: 'debuff', weak: 2, exposed: 1 }, { kind: 'attack', dmg: 7, hits: 3 }, { kind: 'buff', value: 3 }] },
+    moves: [{ kind: 'charge', dmg: 24 }, { kind: 'attack', dmg: 14 }, { kind: 'debuff', weak: 2, exposed: 1 }, { kind: 'attack', dmg: 7, hits: 3 }, { kind: 'buff', value: 3 }] },
   { id: 'elite-thunder', name: 'Thunder Abacus', hp: [60, 70], tier: 3, elite: true,
-    moves: [{ kind: 'block', value: 16 }, { kind: 'attack', dmg: 15 }, { kind: 'attack', dmg: 6, hits: 3 }, { kind: 'ink', value: 4 }] },
+    moves: [{ kind: 'block', value: 16 }, { kind: 'seal', value: 1 }, { kind: 'attack', dmg: 15 }, { kind: 'attack', dmg: 6, hits: 3 }, { kind: 'ink', value: 4 }] },
   { id: 'boss-storm', name: 'Vesskar, the Storm Registrar', hp: [138, 138], tier: 4, boss: true,
     moves: [
       { kind: 'attack', dmg: 15 }, { kind: 'debuff', weak: 2 }, { kind: 'attack', dmg: 8, hits: 3 },
@@ -166,6 +199,10 @@ export const RELICS = [
   { id: 'gilded-ribbon', name: 'Gilded Ribbon', art: 'ribbon', desc: 'Earn 40% more gold from combat.' },
   { id: 'moon-ink', name: 'Moon Ink', art: 'moon', desc: 'Your Ink deals +1 damage per tick.' },
   { id: 'paper-heart', name: 'Paper Heart', art: 'heart', desc: '+12 Max HP. Heal 12 now.' },
+  { id: 'chain-knot', name: 'Chain Knot', art: 'ribbon', desc: 'Your 3rd card each turn also draws 1.' },
+  { id: 'ash-tray', name: 'Ash Tray', art: 'fire', desc: 'Whenever a card Exhausts, gain 4 Block.' },
+  { id: 'second-postmark', name: 'Second Postmark', art: 'stamp', desc: 'Retain cards cost 0 the turn after they are retained.' },
+  { id: 'storm-bell', name: 'Storm Bell', art: 'blast', desc: 'Elites and the Boss start Exposed 2. You start those fights with 8 Block.' },
 ];
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map((r) => [r.id, r]));
 
@@ -179,13 +216,13 @@ export const POTION_BY_ID = Object.fromEntries(POTIONS.map((p) => [p.id, p]));
 
 // ---- map rooms -------------------------------------------------------------
 export const ROOM_TYPES = {
-  battle: { art: 'sword', label: 'Battle', hint: 'Fight for gold and a new card.' },
-  elite: { art: 'skull', label: 'Elite', hint: 'A hard fight. Win a relic.' },
-  shop: { art: 'shop', label: 'Sky Market', hint: 'Buy cards, relics, potions. Remove a card.' },
-  rest: { art: 'fire', label: 'Hearth Roost', hint: 'Heal, or upgrade a card.' },
-  event: { art: 'question', label: 'Strange Letter', hint: 'An unsigned envelope. Anything could happen.' },
-  treasure: { art: 'gift', label: 'Lost Parcel', hint: 'Free gold, maybe a potion.' },
-  boss: { art: 'boss', label: 'The Storm Registrar', hint: 'Deliver the letter. End the run — one way or another.' },
+  battle: { art: 'sword', label: 'Battle', hint: 'Gold + draft a card.' },
+  elite: { art: 'skull', label: 'Elite', hint: 'Hard fight. Win a relic.' },
+  shop: { art: 'shop', label: 'Sky Market', hint: 'Cards, relics, removal.' },
+  rest: { art: 'fire', label: 'Hearth Roost', hint: 'Heal, upgrade, or remove.' },
+  event: { art: 'question', label: 'Strange Letter', hint: 'Anything could happen.' },
+  treasure: { art: 'gift', label: 'Lost Parcel', hint: 'Gold, maybe a potion.' },
+  boss: { art: 'boss', label: 'The Storm Registrar', hint: 'End the run.' },
 };
 
 export const EVENTS = [
@@ -206,5 +243,17 @@ export const EVENTS = [
       { label: 'Dip your quill', hint: 'Gain a relic. Lose 8 HP.', fx: { relic: true, self: 8 } },
       { label: 'Fill a vial', hint: 'Gain 2 potions.', fx: { potion: true, potion2: true } },
       { label: 'Walk away', hint: 'Nothing happens.', fx: {} },
+    ] },
+  { id: 'toll-bridge', title: 'The Toll of Feathers', art: 'feather', text: 'A rope bridge of red string. The toll-keeper will take gold, blood, or a letter you will never get back.',
+    choices: [
+      { label: 'Pay 60 gold', hint: 'Gain a relic.', fx: { gold: -60, relic: true } },
+      { label: 'Pay in blood', hint: 'Lose 9 HP. Upgrade 2 random cards.', fx: { self: 9, upgradeRandom: true, upgradeRandom2: true } },
+      { label: 'Fly the long way', hint: 'Heal 6 HP, gain 25 gold.', fx: { heal: 6, gold: 25 } },
+    ] },
+  { id: 'mirror-post', title: 'The Mirror Postbox', art: 'moon', text: 'Post a letter to yourself yesterday. Yesterday-you has already answered — in your handwriting, angrier.',
+    choices: [
+      { label: 'Read the reply', hint: 'Gain a rare card. Lose 5 HP.', fx: { rareCard: true, self: 5 } },
+      { label: 'Post gold to yesterday', hint: 'Lose 40 gold. Heal 18 HP.', fx: { gold: -40, heal: 18 } },
+      { label: 'Smash the mirror', hint: 'Gain 45 gold and a potion.', fx: { gold: 45, potion: true } },
     ] },
 ];

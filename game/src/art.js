@@ -137,7 +137,10 @@ const ENEMY_ART = {
     <g transform="rotate(-20 30 160)"><rect x="22" y="104" width="15" height="76" rx="7" fill="#8a6a34"/>
     <rect x="2" y="172" width="56" height="36" rx="5" fill="#a92f21"/>
     <text x="30" y="199" text-anchor="middle" font-size="23" fill="#fff" font-family="Georgia">返</text></g>
-    <path d="M196,150 q30,-6 34,22 q-20,14 -40,2 Z" fill="#8d99c9"/>`,
+    <path d="M196,150 q30,-6 34,22 q-20,14 -40,2 Z" fill="#8d99c9"/>
+    <path d="M18,44 Q120,-16 222,44" fill="none" stroke="#e9b44c" stroke-width="7" stroke-dasharray="3 14" stroke-linecap="round"/>
+    ${P('36,104 6,196 40,182 30,226 58,200', '#2e2150')}${P('204,104 234,196 200,182 210,226 182,200', '#2e2150')}
+    <path d="M64,84 l-16,-12 M176,84 l16,-12" stroke="#ffd23e" stroke-width="6" stroke-linecap="round"/>`,
 };
 
 export function enemyArt(id, cls = '') {
@@ -203,6 +206,9 @@ const MOTIF = {
   'unwritten-letter': 'blank', 'final-delivery': 'bell', 'storm-calligraphy': 'brush',
   'heart-of-paper': 'heart', 'return-to-sender': 'return', 'golden-postmark': 'postmark',
   'chain-letter': 'chain', 'seal-breaker': 'crack', 'paper-wall': 'wall',
+  'open-wing': 'wind', 'deep-ink-stance': 'inkwell', 'held-letter': 'heartletter',
+  'postponed-stamp': 'stamp', 'blot-the-page': 'storm', 'every-address': 'chain',
+  'paper-tempest': 'flock', 'last-post': 'bell',
 };
 const INK = '#f6ecd7', GOLD = '#e9b44c', RED = '#e8573f', TEAL = '#5fd3c2';
 const SCENES = {

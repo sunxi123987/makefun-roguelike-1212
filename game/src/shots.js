@@ -17,7 +17,7 @@ function richRun(seed, floor) {
     'ink-storm', 'triple-post', 'storm-calligraphy', 'origami-armor',
     'sealed-order', 'tailwind-formation',
   ].map((id, i) => ({ id, up: i === 13 || i === 8 }));
-  S.relics = ['brass-compass', 'iron-feather', 'gilded-ribbon'];
+  S.relics = ['brass-compass', 'iron-feather', 'gilded-ribbon', 'chain-knot'];
   S.potions = ['blast-seal', 'mending-tea', 'swift-ink'];
   S.gold = 187;
   S.hp = 62;
@@ -61,14 +61,14 @@ export function stageShot(name, seed) {
     S.screen = 'reward';
     S.gold = 243;
     S.reward = {
-      gold: 46, potion: 'blast-seal', relic: 'moon-ink', elite: true,
+      gold: 46, potion: 'blast-seal', relic: 'storm-bell', elite: true,
       cards: [
+        { id: 'paper-tempest', up: false },
         { id: 'thousand-cranes', up: false },
-        { id: 'dawn-seal', up: false },
-        { id: 'final-delivery', up: false },
+        { id: 'last-post', up: false },
       ],
     };
-    if (!S.relics.includes('moon-ink')) S.relics.push('moon-ink');
+    if (!S.relics.includes('storm-bell')) S.relics.push('storm-bell');
     return S;
   }
   if (name === 'boss') {
@@ -77,30 +77,44 @@ export function stageShot(name, seed) {
       { id: 'thousand-cranes', up: false }, { id: 'dawn-seal', up: true },
       { id: 'heart-of-paper', up: false }, { id: 'return-to-sender', up: false },
     );
-    S.relics.push('moon-ink', 'wide-satchel');
+    S.relics.push('moon-ink', 'storm-bell');
     S.hp = 47;
     S.floor = 12;
     S.nodeId = 'boss';
     S.visited.push('boss');
     startCombat(S, 'boss');
-    const boss = setEnemy(S, 0, 'boss-storm', 96, 4, { ink: 5, exposed: 2, might: 3 });
+    // Phase III, as the engine stages it: seal cracked at 66% (clerk
+    // summoned), RETURN TO SENDER charging at 33%.
+    const boss = setEnemy(S, 0, 'boss-storm', 41, 0, { ink: 5, exposed: 2, might: 5, block: 16 });
     boss.maxHp = 138;
+    boss.phase = 3;
     boss.floaters.push({ text: '-18', at: Date.now() });
+    boss.flash = Date.now();
+    const clerk = { ...boss, uid: 'ink-blot-clerk', id: 'ink-blot', name: 'Ink Blot',
+      hp: 18, maxHp: 26, moveIdx: 0, boss: false, phase: undefined,
+      ink: 0, exposed: 0, might: 0, block: 0, floaters: [], summoned: true };
+    S.combat.enemies.push(clerk);
     const C = S.combat;
-    C.turn = 6;
+    C.turn = 8;
     C.chain = 2;
     C.energy = 4;
     C.block = 12;
     C.might = 3;
+    C.stance = 'inkwell';
+    C.phaseBanner = 'Phase III — RETURN TO SENDER: a 26-damage stamp lands next turn. Kill him or block!';
     C.powers = { thorns: 3, regen: 0, wind: 1, sun: 1, plating: 3 };
-    setHand(S, ['thousand-cranes', 'storm-calligraphy', 'return-to-sender', 'triple-post', 'feather-step', 'crane-dart']);
+    setHand(S, ['postponed-stamp', 'storm-calligraphy', 'blot-the-page', 'feather-step', 'crane-dart']);
+    C.hand[0].retained = true;
+    C.selected = 4;
+    C.aimIdx = 0;
     C.drawPile = C.drawPile.slice(0, 9);
     C.discard = S.deck.slice(0, 6).map((c) => ({ ...c }));
+    C.exhaustPile = [{ id: 'tail-wind', up: false }, { id: 'warm-tea', up: false }];
     S.log = [
-      'Vesskar, the Storm Registrar, stamps the sky: RETURN TO SENDER.',
+      'Phase II — The Seal Cracks! Vesskar summons a clerk and seals your hand.',
       'Storm Calligraphy lands: 18 damage, 4 Ink, 2 Exposed.',
-      'Ink ticks for 6. The Registrar’s seal is cracking.',
-      'Intent: a 23-damage stamp is coming. Block, or finish it.',
+      'Phase III — RETURN TO SENDER: a 26-damage stamp is charging.',
+      'Your Held Stamp is ready. Blot the Page can cash in 5 Ink for 15.',
     ];
     return S;
   }
@@ -122,10 +136,15 @@ export function stageShot(name, seed) {
   C.energy = 3;
   C.block = 8;
   C.might = 1;
+  C.stance = 'gale';
   C.powers.plating = 3;
-  setHand(S, ['storm-calligraphy', 'chain-letter', 'ink-storm', 'seal-breaker', 'feather-step', 'crane-dart']);
+  setHand(S, ['storm-calligraphy', 'chain-letter', 'seal-breaker', 'held-letter', 'crane-dart']);
+  C.hand[3].retained = true;
+  C.selected = 2; // Seal Breaker lifted, aimed at the Exposed Owl
+  C.aimIdx = 0;
   C.drawPile = C.drawPile.slice(0, 8);
-  C.discard = S.deck.slice(0, 4).map((c) => ({ ...c }));
+  C.discard = S.deck.slice(0, 5).map((c) => ({ ...c }));
+  C.exhaustPile = [{ id: 'tail-wind', up: false }];
   S.log = [
     'Ambush on floor 7: Censor Owl, Storm Kite, Ink Blot.',
     'You play Ink Splash. The Owl is dripping 4 Ink.',

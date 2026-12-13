@@ -13,7 +13,7 @@ import { sfx, setMuted } from './audio.js';
 import {
   newRun, enterNode, nodeById, playCard, endTurn, usePotion,
   takeRewardCard, buyShopCard, buyShopRelic, buyShopPotion,
-  removeCardAt, restHeal, restUpgrade, chooseEvent,
+  removeCardAt, restHeal, restUpgrade, restRemove, chooseEvent, costOf,
 } from './engine.js';
 
 const app = document.getElementById('app');
@@ -53,17 +53,18 @@ function afterAction(sound) {
 function cardNeedsTarget(entry) {
   const def = cardDef(entry);
   if (def.type === 'power' || def.fx.aoe) return false;
-  return !!(def.fx.dmg || def.fx.ink || def.fx.weak || def.fx.exposed);
+  return !!(def.fx.dmg || def.fx.ink || def.fx.inkBurst || def.fx.weak || def.fx.exposed);
 }
 
 function tryPlayCard(idx) {
   const C = S.combat;
   if (!C || C.over || !C.hand[idx]) return;
   const def = cardDef(C.hand[idx]);
-  if (def.cost > C.energy) { sfx.hurt(); return; }
+  if (costOf(S, C.hand[idx]) > C.energy) { sfx.hurt(); return; }
   const alive = C.enemies.filter((e) => !e.dead);
   if (cardNeedsTarget(C.hand[idx]) && alive.length > 1 && C.selected !== idx) {
     C.selected = idx;
+    C.aimIdx = alive.length ? C.enemies.indexOf(alive[0]) : -1;
     sfx.click();
     render();
     return;
@@ -93,6 +94,7 @@ const actions = {
   'shop-remove': () => { ui.modal = 'deck'; ui.pickMode = 'remove'; render(); },
   'rest-heal': () => { restHeal(S); afterAction(sfx.gold); },
   'rest-upgrade': () => { ui.modal = 'deck'; ui.pickMode = 'upgrade'; render(); },
+  'rest-remove': () => { ui.modal = 'deck'; ui.pickMode = 'rest-remove'; render(); },
   event: (el) => { chooseEvent(S, Number(el.dataset.idx)); afterAction(sfx.card); },
   leave: () => {
     S.screen = 'map';
@@ -103,6 +105,7 @@ const actions = {
   'deck-pick': (el) => {
     const idx = Number(el.dataset.idx);
     if (ui.pickMode === 'remove') removeCardAt(S, idx);
+    if (ui.pickMode === 'rest-remove') restRemove(S, idx);
     if (ui.pickMode === 'upgrade') restUpgrade(S, idx);
     ui.modal = null; ui.pickMode = null;
     afterAction(sfx.gold);
@@ -152,7 +155,7 @@ function petals() {
   const resize = () => { w = canvas.width = innerWidth; h = canvas.height = innerHeight; };
   resize();
   addEventListener('resize', resize);
-  const flakes = Array.from({ length: 42 }, () => ({
+  const flakes = Array.from({ length: 26 }, () => ({
     x: Math.random(), y: Math.random(), s: 3 + Math.random() * 6,
     v: 0.00016 + Math.random() * 0.0004, sway: Math.random() * Math.PI * 2,
     rot: Math.random() * Math.PI, hue: Math.random(),

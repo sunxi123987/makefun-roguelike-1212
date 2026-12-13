@@ -11,6 +11,8 @@ import {
   CARDS, CARD_BY_ID, STARTER_DECK, cardDef,
   ENEMIES, ENEMY_BY_ID, RELICS, POTIONS, EVENTS,
 } from './data.js';
+import { stanceAttackBonus, inkTickBonus } from './keywords.js';
+import { bossPhaseFor, bossPhaseName, BOSS_MOVES, BOSS_TRANSITIONS } from './boss.js';
 
 export const FLOORS = 13; // 12 charted floors + the Registrar's roof
 
@@ -54,13 +56,13 @@ export function genMap(rng) {
         id: `${f}-${l}`, floor: f, lane: l, lanes, type: 'battle', next: [],
         // Organic jitter so the chart reads as a hand-drawn sky-road,
         // not a spreadsheet grid. Stored on the node; render uses it as-is.
-        x: 13 + spread * 74 + (rng.next() - 0.5) * 9,
-        y: 94 - f * 6.0 + (rng.next() - 0.5) * 1.6,
+        x: 17 + spread * 66 + (rng.next() - 0.5) * 5,
+        y: 93 - f * 6.3 + (rng.next() - 0.5) * 1.0,
       });
     }
     floors.push(row);
   }
-  floors.push([{ id: 'boss', floor: FLOORS - 1, lane: 0, lanes: 1, type: 'boss', next: [], x: 50, y: 15 }]);
+  floors.push([{ id: 'boss', floor: FLOORS - 1, lane: 0, lanes: 1, type: 'boss', next: [], x: 50, y: 13.5 }]);
 
   for (let f = 0; f < floors.length - 1; f++) {
     const cur = floors[f];
@@ -184,9 +186,14 @@ export function startCombat(S, kind) {
     powers: { thorns: 0, regen: 0, wind: 0, sun: 0, plating: 0 },
     selected: -1, busy: false, over: false,
     chain: 0, heroFlash: 0, heroFloaters: [],
+    stance: 'none', sealNextTurn: false, bossPhase: 1, phaseBanner: '',
   };
   if (S.relics.includes('brass-compass')) C.block += 6;
   if (S.relics.includes('iron-feather')) C.might += 1;
+  if (S.relics.includes('storm-bell') && (kind === 'elite' || kind === 'boss')) {
+    C.block += 8;
+    for (const e of C.enemies) e.exposed += 2;
+  }
   S.combat = C;
   S.screen = 'combat';
   log(S, kind === 'boss' ? 'Vesskar, the Storm Registrar, stamps the sky: RETURN TO SENDER.'
@@ -195,9 +202,21 @@ export function startCombat(S, kind) {
 }
 
 export function intentOf(enemy) {
+  if (enemy.charged) return { kind: 'attack', dmg: enemy.charged, chargedStamp: true };
+  if (enemy.boss) {
+    const moves = BOSS_MOVES[enemy.phase || 1];
+    return moves[enemy.moveIdx % moves.length];
+  }
   const def = ENEMY_BY_ID[enemy.id];
-  const move = def.moves[enemy.moveIdx % def.moves.length];
-  return move;
+  return def.moves[enemy.moveIdx % def.moves.length];
+}
+
+// Effective Energy cost of a hand entry: Sealed cards cost +1; with the
+// Second Postmark relic a card Retained last turn costs 0.
+export function costOf(S, entry) {
+  const def = cardDef(entry);
+  if (entry.retained && def.fx.retain && S.relics.includes('second-postmark')) return 0;
+  return def.cost + (entry.sealed ? 1 : 0);
 }
 
 export function intentText(S, enemy) {
@@ -209,6 +228,9 @@ export function intentText(S, enemy) {
   if (m.kind === 'block') return { label: `${m.value}`, kind: 'block', total: 0 };
   if (m.kind === 'buff') return { label: `+${m.value} Might`, kind: 'buff', total: 0 };
   if (m.kind === 'ink') return { label: `${m.value} Ink`, kind: 'ink', total: 0 };
+  if (m.kind === 'summon') return { label: 'SUMMON', kind: 'summon', total: 0 };
+  if (m.kind === 'seal') return { label: 'SEAL HAND', kind: 'seal', total: 0 };
+  if (m.kind === 'charge') return { label: `CHARGE ${m.dmg}`, kind: 'charge', total: m.dmg };
   const bits = [];
   if (m.weak) bits.push(`${m.weak} Weak`);
   if (m.exposed) bits.push(`${m.exposed} Exposed`);
@@ -240,6 +262,12 @@ export function startTurn(S, first = false) {
     + (first && S.relics.includes('spare-stamp') ? 1 : 0);
   const draw = 5 + C.powers.wind + (first && S.relics.includes('wide-satchel') ? 1 : 0);
   drawCards(S, draw);
+  if (C.sealNextTurn && C.hand.length) {
+    const victim = S.rng.pick(C.hand);
+    victim.sealed = true;
+    log(S, `Sealed! ${cardDef(victim).name} costs +1 Energy this turn.`);
+    C.sealNextTurn = false;
+  }
   C.selected = -1;
   C.chain = 0; // the Chain combo resets every turn
 }
@@ -268,7 +296,42 @@ function damageEnemy(S, enemy, raw, source) {
     S.stats.kills += 1;
     log(S, `${enemy.name} bursts into loose pages!`);
   }
+  if (enemy.boss && !enemy.dead) advanceBossPhase(S, enemy);
   return dealt;
+}
+
+// Crossing 66% / 33% HP starts the next boss phase exactly once:
+// Block + Might, a summoned clerk in phase II, a new intent cycle.
+function advanceBossPhase(S, boss) {
+  const next = bossPhaseFor(boss.hp, boss.maxHp);
+  if (next <= (boss.phase || 1)) return;
+  boss.phase = next;
+  boss.moveIdx = 0;
+  const t = BOSS_TRANSITIONS[next];
+  if (t) {
+    boss.block += t.block;
+    boss.might += t.might;
+    S.combat.phaseBanner = `${bossPhaseName(next)} — ${t.banner}`;
+    log(S, S.combat.phaseBanner);
+    boss.floaters.push({ text: `PHASE ${['', 'I', 'II', 'III'][next]}`, at: Date.now() });
+    if (t.summon) summonEnemy(S, t.summon);
+  }
+}
+
+// Summon a fresh foe mid-combat (boss clerks, herald calls). Cap 3 alive.
+export function summonEnemy(S, id) {
+  const C = S.combat;
+  if (!C || C.enemies.filter((e) => !e.dead).length >= 3) return null;
+  const def = ENEMY_BY_ID[id];
+  const hp = S.rng.int(def.hp[0], def.hp[1]);
+  const foe = {
+    uid: `${id}-summon-${C.enemies.length}`, id, name: def.name,
+    hp, maxHp: hp, block: 0, ink: 0, weak: 0, exposed: 0, might: 0,
+    moveIdx: 0, elite: false, boss: false, flash: 0, floaters: [], summoned: true,
+  };
+  C.enemies.push(foe);
+  log(S, `${def.name} is summoned to the fight!`);
+  return foe;
 }
 
 function damagePlayer(S, raw, attacker) {
@@ -290,13 +353,12 @@ function damagePlayer(S, raw, attacker) {
 export function playable(S, handIdx) {
   const C = S.combat;
   if (!C || C.over || C.busy) return false;
-  const def = cardDef(C.hand[handIdx]);
-  return def.cost <= C.energy;
+  return costOf(S, C.hand[handIdx]) <= C.energy;
 }
 
 export function needsTarget(entry) {
   const def = cardDef(entry);
-  return !def.fx.aoe && (def.fx.dmg || def.fx.ink || def.fx.weak || def.fx.exposed) && def.type !== 'power'
+  return !def.fx.aoe && (def.fx.dmg || def.fx.ink || def.fx.inkBurst || def.fx.weak || def.fx.exposed) && def.type !== 'power'
     && !(def.fx.block || def.fx.draw || def.fx.energy || def.fx.might || def.fx.heal || def.fx.gold || def.fx.self)
     ? true
     : !def.fx.aoe && !!def.fx.dmg;
@@ -307,8 +369,9 @@ export function playCard(S, handIdx, targetIdx = 0) {
   const C = S.combat;
   const entry = C.hand[handIdx];
   const def = cardDef(entry);
-  if (def.cost > C.energy) return false;
-  C.energy -= def.cost;
+  const cost = costOf(S, entry);
+  if (cost > C.energy) return false;
+  C.energy -= cost;
   C.chain += 1;
   const chained = C.chain >= 3; // 3rd+ card this turn: combo pays out
   C.hand.splice(handIdx, 1);
@@ -330,6 +393,7 @@ export function playCard(S, handIdx, targetIdx = 0) {
     C.block += strongest;
     log(S, `Return to Sender: +${strongest} Block.`);
   }
+  if (fx.stance) { C.stance = fx.stance; log(S, `Stance: ${fx.stance === 'gale' ? 'Gale (+2 attack damage)' : 'Inkwell (Ink ticks +2, Ink Exposes)'}.`); }
   if (fx.might) C.might += fx.might;
   if (fx.power) for (const [k, v] of Object.entries(fx.power)) C.powers[k] += v;
   if (fx.heal) heal(S, fx.heal);
@@ -337,13 +401,26 @@ export function playCard(S, handIdx, targetIdx = 0) {
   if (fx.energy) C.energy += fx.energy;
 
   for (const enemy of targets) {
-    if (fx.ink) enemy.ink += fx.ink;
+    if (fx.ink) {
+      enemy.ink += fx.ink;
+      if (C.stance === 'inkwell') enemy.exposed += 1; // Inkwell: Ink also Exposes
+    }
     if (fx.weak) enemy.weak += fx.weak;
     if (fx.exposed) enemy.exposed += fx.exposed;
+    if (fx.chainExposed && chained) enemy.exposed += fx.chainExposed;
+    if (fx.inkBurst) {
+      const burst = enemy.ink * fx.inkBurst;
+      enemy.ink = 0;
+      if (burst > 0) damageEnemy(S, enemy, burst, def.name);
+      log(S, `${def.name} blots the page for ${burst}.`);
+      if (enemy.dead) killed = true;
+    }
     if (fx.dmg) {
-      const hits = fx.hits || 1;
+      const retainedBonus = entry.retained && fx.retainedBonus ? fx.retainedBonus : 0;
+      const hits = (fx.hits || 1) + (fx.chainRepeat && chained ? 1 : 0);
       for (let h = 0; h < hits && !enemy.dead; h++) {
-        damageEnemy(S, enemy, fx.dmg + C.might + (chained ? 2 : 0) // Chain: +2 damage
+        damageEnemy(S, enemy, fx.dmg + retainedBonus + C.might
+          + stanceAttackBonus(C.stance) + (chained ? 2 : 0) // Chain: +2 damage
           + (fx.exposedBonus && enemy.exposed > 0 ? fx.exposedBonus : 0), def.name);
       }
       if (enemy.dead) killed = true;
@@ -357,9 +434,13 @@ export function playCard(S, handIdx, targetIdx = 0) {
   }
   if (fx.draw) drawCards(S, fx.draw);
   if (fx.chainDraw && chained) { drawCards(S, fx.chainDraw); log(S, 'Chain Letter pays out: draw 2.'); }
+  if (C.chain === 3 && S.relics.includes('chain-knot')) { drawCards(S, 1); log(S, 'Chain Knot: draw 1.'); }
 
-  if (fx.exhaust || def.type === 'power') C.exhaustPile.push(entry);
-  else C.discard.push(entry);
+  entry.retained = false; entry.sealed = false;
+  if (fx.exhaust || def.type === 'power') {
+    C.exhaustPile.push(entry);
+    if (S.relics.includes('ash-tray')) { C.block += 4; log(S, 'Ash Tray: +4 Block.'); }
+  } else C.discard.push(entry);
 
   checkCombatEnd(S);
   return true;
@@ -387,15 +468,22 @@ export function endTurn(S) {
   const C = S.combat;
   if (!C || C.over) return [];
   const events = [];
-  C.discard.push(...C.hand);
-  C.hand = [];
+  // Retain cards stay in hand (and remember they were held); the rest discard.
+  const kept = [];
+  for (const entry of C.hand) {
+    entry.sealed = false;
+    if (cardDef(entry).fx.retain) { entry.retained = true; kept.push(entry); }
+    else { entry.retained = false; C.discard.push(entry); }
+  }
+  if (kept.length) log(S, `Retained: ${kept.map((e) => cardDef(e).name).join(', ')}.`);
+  C.hand = kept;
   C.selected = -1;
 
   for (const enemy of C.enemies) {
     if (enemy.dead) continue;
     // Ink ticks before the enemy acts — ink is patient.
     if (enemy.ink > 0) {
-      const tick = enemy.ink + (S.relics.includes('moon-ink') ? 1 : 0);
+      const tick = enemy.ink + inkTickBonus(C.stance, S.relics);
       enemy.ink -= 1;
       damageEnemy(S, enemy, tick, 'Ink');
       events.push(`${enemy.name} takes ${tick} Ink damage.`);
@@ -403,7 +491,8 @@ export function endTurn(S) {
     }
     enemy.block = 0;
     const move = intentOf(enemy);
-    enemy.moveIdx += 1;
+    if (move.chargedStamp) enemy.charged = 0;
+    else enemy.moveIdx += 1;
     if (move.kind === 'attack') {
       const per = Math.max(0, Math.floor((move.dmg + enemy.might) * (enemy.weak > 0 ? 0.75 : 1)));
       for (let h = 0; h < (move.hits || 1); h++) {
@@ -424,6 +513,15 @@ export function endTurn(S) {
       if (move.weak) C.weak += move.weak;
       if (move.exposed) C.exposed += move.exposed;
       events.push(`${enemy.name} curses your route.`);
+    } else if (move.kind === 'summon') {
+      const foe = summonEnemy(S, 'ink-blot');
+      events.push(foe ? `${enemy.name} summons an Ink Blot!` : `${enemy.name} calls, but the sky is full.`);
+    } else if (move.kind === 'seal') {
+      C.sealNextTurn = true;
+      events.push(`${enemy.name} seals a card in your next hand (+1 cost).`);
+    } else if (move.kind === 'charge') {
+      enemy.charged = move.dmg;
+      events.push(`${enemy.name} is CHARGING a ${move.dmg}-damage stamp — it lands next turn!`);
     }
     if (enemy.weak > 0) enemy.weak -= 1;
     if (enemy.exposed > 0) enemy.exposed -= 1;
@@ -449,7 +547,7 @@ function checkCombatEnd(S) {
     const base = C.kind === 'elite' ? S.rng.int(38, 55) : S.rng.int(14, 26);
     const gold = Math.round(base * (S.relics.includes('gilded-ribbon') ? 1.4 : 1));
     gainGold(S, gold);
-    heal(S, 4, true); // a courier catches her breath between roosts
+    heal(S, 6, true); // a courier catches her breath between roosts
     if (S.relics.includes('cedar-box')) heal(S, 6, true);
     const potion = S.potions.length < 3 && S.rng.chance(0.35) ? S.rng.pick(POTIONS).id : null;
     if (potion) S.potions.push(potion);
@@ -492,7 +590,8 @@ export function takeRewardCard(S, idx) {
     S.deck.push(S.reward.cards[idx]);
     log(S, `${CARD_BY_ID[S.reward.cards[idx].id].name} joins your deck (${S.deck.length} cards).`);
   } else {
-    log(S, 'You leave the letters unopened and fly on.');
+    gainGold(S, 15);
+    log(S, 'You leave the letters unopened, fly lean, and pocket 15 gold.');
   }
   S.reward = null;
   S.combat = null;
@@ -564,6 +663,14 @@ export function restHeal(S) {
   S.screen = 'map';
 }
 
+export function restRemove(S, deckIdx) {
+  if (S.deck[deckIdx]) {
+    const [gone] = S.deck.splice(deckIdx, 1);
+    log(S, `At the hearth you burn ${CARD_BY_ID[gone.id].name} for warmth. The deck flies leaner.`);
+  }
+  S.screen = 'map';
+}
+
 export function restUpgrade(S, deckIdx) {
   if (S.deck[deckIdx] && !S.deck[deckIdx].up) {
     S.deck[deckIdx] = { ...S.deck[deckIdx], up: true };
@@ -578,13 +685,21 @@ export function chooseEvent(S, idx) {
   const notes = [];
   if (fx.self) { S.hp -= fx.self; notes.push(`-${fx.self} HP`); }
   if (fx.heal) notes.push(`+${heal(S, fx.heal, true)} HP`);
-  if (fx.gold) { gainGold(S, fx.gold); notes.push(`+${fx.gold} gold`); }
+  if (fx.gold) { const paid = Math.max(fx.gold, -S.gold); gainGold(S, paid); notes.push(`${paid >= 0 ? '+' : ''}${paid} gold`); }
   if (fx.rareCard) {
     const rare = S.rng.pick(CARDS.filter((c) => c.rarity === 'rare'));
     S.deck.push({ id: rare.id, up: false });
     notes.push(`${rare.name} joins your deck`);
   }
   if (fx.upgradeRandom) {
+    const candidates = S.deck.map((c, i) => [c, i]).filter(([c]) => !c.up);
+    if (candidates.length) {
+      const [, i] = S.rng.pick(candidates);
+      S.deck[i] = { ...S.deck[i], up: true };
+      notes.push(`${CARD_BY_ID[S.deck[i].id].name} upgraded`);
+    }
+  }
+  if (fx.upgradeRandom2) {
     const candidates = S.deck.map((c, i) => [c, i]).filter(([c]) => !c.up);
     if (candidates.length) {
       const [, i] = S.rng.pick(candidates);

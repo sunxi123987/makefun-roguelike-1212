@@ -459,3 +459,235 @@ kbd { background: var(--indigo); color: #fff; border-radius: 6px; padding: 1px 8
   .enemy.boss { width: 262px; } .enemy.boss .enemy-svg { width: 246px; height: 246px; }
   .map-layout { grid-template-columns: 1fr 280px; }
 }
+
+/* ================= v3 stage rebuild =================
+   Cover-first layout: five big readable cards fully in frame, enemies
+   filling the mid-stage, a horizontal route strip, named relics and
+   potions, and intent badges that read at contact-sheet size. */
+.topbar { gap: 10px; padding: 5px 14px; }
+.brand { font-size: 20px; }
+.stat { font-size: 16.5px; padding: 5px 14px; }
+.potion-pill {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  background: linear-gradient(180deg, #eafff8, #bfe6d2); color: #14532d;
+  border: 2px solid var(--teal); border-radius: 999px; padding: 4px 11px;
+  font-weight: 800; font-size: 13px; transition: transform .12s;
+}
+.potion-pill:hover { transform: translateY(-2px) scale(1.05); }
+.potion-pill:disabled { opacity: .5; cursor: default; transform: none; }
+
+.route-strip {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 0;
+  padding: 4px 18px 2px; position: relative; z-index: 5;
+}
+.strip-title { font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #ffe9bd; margin: 0 10px; text-shadow: 0 2px 6px #000; }
+.strip-title.dawn { color: var(--gold); }
+.strip-node {
+  width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font-size: 12.5px; font-weight: 900; color: rgba(246,236,215,.9);
+  background: #2c3468; border: 2px solid rgba(246,236,215,.45);
+}
+.strip-node.done { background: var(--vermillion); border-color: #ffb59d; color: #fff; }
+.strip-node.current { width: 34px; height: 34px; font-size: 15px; background: var(--gold); border-color: #fff3d6; color: #5c3505; box-shadow: 0 0 20px rgba(233,180,76,.95); }
+.strip-node.boss { width: 36px; height: 36px; background: #4a2a6e; border-color: var(--vermillion); color: #ffb59d; box-shadow: 0 0 16px rgba(214,69,51,.8); }
+.strip-link { width: 26px; height: 3px; flex: none; background: repeating-linear-gradient(90deg, rgba(246,236,215,.55) 0 4px, transparent 4px 9px); }
+.strip-link.lit { background: var(--vermillion); }
+
+.combat-layout { grid-template-columns: 318px 1fr; padding: 0 16px; }
+.hero { padding-bottom: 12px; }
+.hero-crane { width: 308px; }
+.hero h3 { font-size: 24px; }
+.hero-hp { width: 248px; height: 25px; }
+.hpbar span { font-size: 14.5px; }
+.chip { font-size: 13.5px; padding: 4px 11px; }
+.hero-relics { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 8px; white-space: normal; overflow: visible; }
+.relic-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800;
+  background: rgba(13,16,38,.78); color: #ffe9bd; border: 1.5px solid var(--gold);
+  border-radius: 999px; padding: 3px 10px;
+}
+.arena { gap: clamp(8px, 2vw, 34px); padding-bottom: 10px; }
+.enemy { width: 262px; }
+.enemy.boss { width: 352px; }
+.enemy-svg { width: 238px; height: 238px; }
+.enemy.boss .enemy-svg { width: 252px; height: 252px; }
+.arena.solo .enemy.boss .enemy-svg { width: 262px; height: 262px; }
+.enemy h4 { font-size: 23px; }
+.enemy.boss h4 { font-size: 28px; }
+.enemy .hpbar { height: 23px; }
+.enemy .intent { font-size: 25px; padding: 5px 18px; border-width: 3px; margin-bottom: 0; }
+.enemy .intent small { font-size: 11.5px; letter-spacing: 1.6px; }
+.enemy .intent .ic { width: 25px; height: 25px; }
+.enemy.intent-charge, .intent-charge { background: linear-gradient(180deg, #ffd23e, #e8573f) !important; color: #4a0f06 !important; border-color: #fff3d6 !important; }
+.intent-summon { background: linear-gradient(180deg, #e6dcfb, #b79ce8); border-color: #6a4a9e; color: #2e1750; }
+.intent-seal { background: linear-gradient(180deg, #ffe9bd, #e9b44c); border-color: #8a5a10; color: #4a2f04; }
+.phase-tag {
+  display: inline-block; font-size: 13px; font-weight: 900; letter-spacing: 1.4px; text-transform: uppercase;
+  background: var(--vermillion-dark); color: #fff; border: 2px solid #ffb59d; border-radius: 999px;
+  padding: 3px 14px; margin-bottom: 5px; box-shadow: 0 6px 18px rgba(0,0,0,.5);
+}
+.aim-tag {
+  font-family: var(--serif); font-size: 19px; font-weight: 900; letter-spacing: 2px; color: #ffd23e;
+  text-shadow: 0 2px 0 #a92f21, 0 5px 14px rgba(0,0,0,.8); margin-bottom: 2px;
+  animation: aim-bob .7s ease-in-out infinite alternate;
+}
+@keyframes aim-bob { from { transform: translateY(0); } to { transform: translateY(6px); } }
+.enemy.aimed .enemy-svg { filter: drop-shadow(0 0 30px rgba(255,210,62,1)) drop-shadow(0 14px 20px rgba(0,0,0,.45)); }
+.enemy.aimed { transform: scale(1.05); }
+.floater { font-size: 58px; top: 16%; }
+.aim-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+
+.hand-zone { height: 276px; }
+.turn-banner { top: -6px; font-size: 17.5px; padding: 4px 20px; background: rgba(13,16,38,.72); border: 1px solid rgba(233,180,76,.5); z-index: 14; }
+.left-console { position: absolute; left: 18px; bottom: 14px; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.stance-badge {
+  font-size: 13px; font-weight: 900; letter-spacing: 1.2px; padding: 5px 14px; border-radius: 999px;
+  background: rgba(13,16,38,.8); color: rgba(246,236,215,.75); border: 2px solid rgba(246,236,215,.4);
+}
+.stance-gale { background: #14532d; color: #d9f2e4; border-color: #57b368; box-shadow: 0 0 16px rgba(87,179,104,.7); }
+.stance-inkwell { background: #2e1750; color: #e2d6f7; border-color: #b79ce8; box-shadow: 0 0 16px rgba(183,156,232,.7); }
+.chain-meter { position: static; width: 132px; padding: 6px 10px 7px; }
+.chain-meter span { font-size: 11.5px; }
+.chain-meter b { font-size: 13.5px; }
+.energy-orb { position: static; width: 116px; height: 116px; }
+.energy-orb .num { font-size: 50px; }
+.pile { min-width: 92px; font-size: 14px; padding: 7px 10px; }
+.pile .n { font-size: 29px; }
+.pile.draw { left: 166px; bottom: 18px; }
+.pile.discard { right: 150px; bottom: 18px; }
+.pile.exhaust { right: 150px; bottom: 108px; border-color: rgba(232,87,63,.8); }
+.end-turn { right: 18px; bottom: 30px; padding: 16px 26px; font-size: 22px; }
+.hand { bottom: 12px; }
+.hand .card { --w: 174px; margin: 0 -11px; }
+.hand .card:hover, .hand .card.selected { transform: rotate(0deg) translateY(-40px) scale(1.13); }
+.card h4 { font-size: 17.5px; min-height: 36px; }
+.card .art { height: 72px; }
+.card .desc { font-size: 14.5px; line-height: 1.4; }
+.card .type-ribbon { font-size: 11.5px; }
+.card .synergy { font-size: 11.5px; padding: 3.5px 4px; }
+.card .cost { width: 47px; height: 47px; font-size: 26px; }
+.card .cost.sealed-cost { background: radial-gradient(circle at 36% 28%, #ffd9a8, #e8573f 60%, #a92f21); color: #fff; }
+.sealed-tag, .retained-tag {
+  position: absolute; top: 34px; z-index: 3; font-size: 10px; font-weight: 900; letter-spacing: .8px;
+  padding: 2.5px 8px; border-radius: 999px; color: #fff;
+}
+.sealed-tag { left: -8px; background: var(--vermillion-dark); transform: rotate(-7deg); }
+.retained-tag { right: -8px; background: #1f7a6d; transform: rotate(6deg); }
+.card.big { --w: 234px; }
+.card.big h4 { font-size: 22px; }
+.card.big .art { height: 122px; }
+.card.big .desc { font-size: 16.5px; }
+
+/* map: no clipped / overlapping nodes, pill labels, compact legend */
+.map-layout { grid-template-columns: 1fr 308px; padding: 12px 16px 14px; }
+.map-node { width: 43px; height: 43px; border-width: 3px; }
+.map-node.boss { width: 68px; height: 68px; }
+.map-node .ic { width: 24px; height: 24px; }
+.map-node.boss .ic { width: 40px; height: 40px; }
+.node-label {
+  font-size: 11px; background: rgba(13,16,38,.82); border: 1px solid rgba(246,236,215,.35);
+  padding: 2px 9px; border-radius: 999px; z-index: 5;
+}
+.node-label.open { background: var(--gold); color: #5c3505; border-color: #fff3d6; font-size: 12px; }
+.map-head h2 { font-size: 32px; }
+.side-panel { padding: 15px 18px; }
+.legend div { grid-template-columns: 24px 96px 1fr; font-size: 12.5px; }
+.center-stage { gap: 15px; }
+.center-stage h2 { font-size: clamp(36px, 4.4vw, 56px); }
+.reward-banner .stat { font-size: 18px; padding: 7px 18px; }
+.skip-btn { font-size: 16.5px; padding: 12px 28px; border-color: var(--gold); color: #ffe9bd; }
+
+/* v3.1 fit pass: taller stage, compact topbar, no overlaps at 1280x720 */
+.topbar { gap: 8px; }
+.brand { font-size: 18px; }
+.stat { font-size: 15.5px; padding: 4px 11px; }
+.icon-btn { padding: 6px 11px; white-space: nowrap; }
+.potion-pill { font-size: 12px; padding: 3px 9px; }
+.route-strip {
+  width: fit-content; margin: 3px auto 0; padding: 3px 16px;
+  background: rgba(13,16,38,.66); border: 1.5px solid rgba(233,180,76,.45); border-radius: 999px;
+}
+.stage-banner {
+  position: absolute; left: 50%; top: 86px; transform: translateX(-50%); z-index: 14;
+  font-family: var(--serif); font-size: 16.5px; letter-spacing: .4px; color: #ffe9bd; white-space: nowrap;
+  background: rgba(13,16,38,.78); border: 1px solid rgba(233,180,76,.55);
+  padding: 4px 20px; border-radius: 999px; text-shadow: 0 2px 8px #000;
+}
+.combat-layout { grid-template-columns: 296px 1fr; }
+.hero { padding-bottom: 8px; }
+.hero-crane { width: 272px; }
+.hero h3 { font-size: 22px; }
+.hero-hp { width: 230px; }
+.arena { padding-bottom: 6px; }
+.enemy { width: 246px; }
+.enemy-svg { width: 208px; height: 208px; }
+.enemy.boss { width: 330px; }
+.enemy.boss .enemy-svg, .arena.solo .enemy.boss .enemy-svg { width: 228px; height: 228px; }
+.enemy.minion { width: 205px; }
+.enemy.minion .enemy-svg { width: 172px; height: 172px; }
+.enemy h4 { font-size: 21px; }
+.enemy.boss h4 { font-size: 26px; }
+.enemy .intent { font-size: 23px; }
+.floater { animation: float-hold 1.15s ease-out forwards; }
+@keyframes float-hold {
+  from { opacity: 0; transform: translate(-50%, 16px) scale(.7); }
+  22% { opacity: 1; transform: translate(-50%, 0) scale(1.18); }
+  to { opacity: .96; transform: translate(-50%, -34px) scale(1.05); }
+}
+.hero-floater { font-size: 38px; top: 30%; }
+.hand-zone { height: 248px; }
+.hand { bottom: 10px; left: 52.5%; }
+.hand .card { --w: 160px; }
+.hand .card:hover, .hand .card.selected { transform: rotate(0deg) translateY(-34px) scale(1.13); }
+.card .art { height: 64px; }
+.left-console { left: 14px; bottom: 10px; gap: 6px; }
+.energy-orb { width: 104px; height: 104px; }
+.energy-orb .num { font-size: 44px; }
+.chain-meter { width: 124px; }
+.pile.draw { left: 152px; bottom: 14px; }
+.pile.discard { right: 16px; bottom: 104px; }
+.pile.exhaust { right: 16px; bottom: 186px; }
+.end-turn { right: 16px; bottom: 22px; padding: 15px 24px; }
+
+/* v3.2: banner below route strip, enemies top-aligned, card text fits */
+.stage-banner { top: 46px; }
+.arena { align-items: flex-start; padding-top: 56px; }
+.enemy-svg { width: 196px; height: 196px; }
+.enemy.boss .enemy-svg, .arena.solo .enemy.boss .enemy-svg { width: 210px; height: 210px; }
+.enemy.minion .enemy-svg { width: 160px; height: 160px; }
+.hand .card:hover, .hand .card.selected { transform: rotate(0deg) translateY(-24px) scale(1.12); }
+.card { padding: 8px 10px 7px; }
+.card h4 { min-height: 30px; font-size: 16.5px; }
+.card .art { height: 52px; margin: 2px 2px 4px; }
+.card .type-ribbon { margin-bottom: 4px; padding: 2.5px 12px; }
+.card .desc { font-size: 14px; line-height: 1.32; }
+.card .synergy { margin-bottom: 3px; }
+.card.big .art { height: 118px; }
+.card.big h4 { min-height: 34px; }
+.stance-chip { font-size: 13px; }
+.chip.stance-gale { background: #14532d; color: #d9f2e4; border-color: #57b368; }
+.chip.stance-inkwell { background: #2e1750; color: #e2d6f7; border-color: #b79ce8; }
+.chip.stance-none { opacity: .65; }
+.floater { color: #ffd23e; text-shadow: 0 2px 0 #a92f21, 2px 0 0 #a92f21, -2px 0 0 #a92f21, 0 -2px 0 #a92f21, 0 7px 18px rgba(0,0,0,.8); }
+.floor-label {
+  position: absolute; left: 10px; transform: translateY(-50%); z-index: 2;
+  font-size: 11px; font-weight: 900; letter-spacing: 1px; color: rgba(255,233,189,.75);
+  text-shadow: 0 2px 6px #000;
+}
+.side-panel p { font-size: 13px; }
+.legend { gap: 4px; margin: 9px 0; }
+.kv { padding: 4px 0; font-size: 13.5px; }
+
+/* v3.3: boss name/HP clear of the lifted card */
+.arena { padding-top: 38px; }
+.enemy-svg { width: 186px; height: 186px; }
+.enemy.boss .enemy-svg, .arena.solo .enemy.boss .enemy-svg { width: 192px; height: 192px; }
+.enemy.minion .enemy-svg { width: 152px; height: 152px; }
+.hero-crane { width: 246px; }
+.chip { font-size: 12.5px; padding: 3px 9px; }
+.relic-pill { font-size: 11px; padding: 2.5px 8px; }
+.hand .card { margin: 0 -6px; }
+.floater { background: rgba(13,16,38,.6); padding: 0 16px; border-radius: 999px; }
+.floater { background: rgba(13,16,38,.82); border: 2px solid rgba(255,210,62,.7); }
+.hero { padding-bottom: 24px; }
+.legend div { grid-template-columns: 24px 108px 1fr; font-size: 12.5px; }
